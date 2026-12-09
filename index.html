@@ -314,7 +314,6 @@ function defaultItems(mode) {
     high('H1', S1, 457, 556); high('H2', S2, 834, 551);
     it.push(mk('k1', 'kb', STORED, 0), mk('d1', 'drum', STORED, 0));
     store('v1', 'v2', 'b1', 'b2', 'P1');
-    it.forEach(o => { if (o.t === 'chair' && o.y < 200) o.t = 'soft'; });   // 電視牆那排是白色絨布椅
   }
   if (mode === 'meet') {   // 面向 TV 排排坐（第一張草圖）
     const L = [629, 577, 525, 473, 421], R = [771, 823, 875, 927, 979];
@@ -385,6 +384,11 @@ if (!S || !S.modes || !S.modes.length) {
       S = old;
     }
   } catch (e) {}
+}
+if (!S.soft2) {   // 原始場地的白色絨布椅改回一般椅子（會讓人誤會）
+  const m = S.modes.find(m => m.id === 'orig');
+  if (m) m.items.forEach(o => { if (o.t === 'soft') o.t = 'chair'; });
+  S.soft1 = S.soft2 = 1;
 }
 if (!S.soft1) {   // 已存的原始場地：電視牆那排椅子改成白色絨布椅
   const m = S.modes.find(m => m.id === 'orig');
