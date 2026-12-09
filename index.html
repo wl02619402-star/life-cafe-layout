@@ -326,7 +326,7 @@ function defaultItems(mode) {
   if (mode === 'eat') {    // 第二張草圖：6 組桌椅＋吧台前 4 張放食物
     [[590,240],[810,240],[590,370],[810,370],[430,521],[830,521]].forEach(([x, y], i) => table('t' + (i + 1), x, y));
     [230, 400, 570, 740].forEach((x, i) => table('t' + (i + 7), x, 712, false));
-    it.push(mk('p1', 'path', 0, 0, 0, {pts:[[10,242],[190,242],[235,215],[250,560],[280,612],[335,640],[860,648]], label:'拿食物動線'}));
+    it.push(mk('p1', 'path', 0, 0, 0, {pts:[[10,242],[245,242],[245,640],[860,640]], label:'拿食物動線', straight:1}));
     it.push(mk('k1', 'kb', 980, 200, 30), mk('d1', 'drum', 1110, 215));
     it.push(mk('P1', 'photo', 160, 80), mk('b1', 'booth', 420, 70), mk('b2', 'booth', 1290, 80));
     it.push(mk('L1', 'long', 1430, 470));
@@ -471,6 +471,38 @@ function smooth(p) {
   }
   return d;
 }
+// 動線拉直：先抓出轉角，接近水平／垂直的段落對齊成直線，轉角稍微修圓
+function straighten(raw) {
+  let p = simplify(raw, 28).map(q => [...q]);
+  for (let i = 1; i < p.length; i++) {
+    const dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI);
+    if (a < 18 || a > 162) p[i][1] = p[i - 1][1];            // 幾乎水平
+    else if (Math.abs(a - 90) < 18) p[i][0] = p[i - 1][0];   // 幾乎垂直
+  }
+  p = p.map(([x, y]) => [r5(x), r5(y)]);
+  const out = [p[0]];
+  for (let i = 1; i < p.length; i++) {
+    const last = out[out.length - 1];
+    if (Math.hypot(p[i][0] - last[0], p[i][1] - last[1]) < 20 && i < p.length - 1) continue;   // 太短的小段不要
+    if (out.length >= 2) {   // 同一條直線上的中間點拿掉
+      const a = out[out.length - 2], cross = (last[0] - a[0]) * (p[i][1] - last[1]) - (last[1] - a[1]) * (p[i][0] - last[0]);
+      if (Math.abs(cross) < 1) { out[out.length - 1] = p[i]; continue; }
+    }
+    out.push(p[i]);
+  }
+  return out;
+}
+function rounded(p, r = 26) {   // 直線，轉角圓一點
+  if (p.length < 3) return 'M' + p.map(q => q.join(',')).join('L');
+  let d = `M${p[0]}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [a, b, c] = [p[i - 1], p[i], p[i + 1]];
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, l1 / 2, l2 / 2);
+    const s = [b[0] - (b[0] - a[0]) * k / l1, b[1] - (b[1] - a[1]) * k / l1], e = [b[0] + (c[0] - b[0]) * k / l2, b[1] + (c[1] - b[1]) * k / l2];
+    d += `L${s.map(v => v.toFixed(1))}Q${b} ${e.map(v => v.toFixed(1))}`;
+  }
+  return d + `L${p[p.length - 1]}`;
+}
 function pathSVG(o) {
   const p = o.pts, n = p.length, a = p[n - 2] || p[0], b = p[n - 1];
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -484,7 +516,7 @@ function pathSVG(o) {
     const fs = 24;
     lab = `<g transform="translate(${vert ? mx - 28 : mx},${vert ? my : my - 26})">${label(o.label, fs, C.red, vert)}</g>`;
   }
-  const d = smooth(p);
+  const d = o.straight ? rounded(p) : smooth(p);
   return `<path d="${d}" fill="none" stroke="transparent" stroke-width="34" stroke-linecap="round"/>
     <path d="${d}" fill="none" stroke="${C.red}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/>
     <path d="${head}" fill="none" stroke="${C.red}" stroke-width="4" stroke-linecap="round"/>${lab}`;
@@ -549,7 +581,7 @@ function baseSVG(withStore) {
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
 const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
-const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.pts, o.vert]);
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.pts, o.vert, o.straight]);
 function renderItems() {
   const seen = new Set();
   for (const o of items()) {
@@ -722,7 +754,7 @@ svg.addEventListener('pointermove', e => {
   const w = toW(sp);
   if (draft) {
     const l = draft[draft.length - 1];
-    if (Math.hypot(w[0] - l[0], w[1] - l[1]) > 6) { draft.push(w.map(Math.round)); $('#layDraft').innerHTML = `<path d="${smooth(draft)}" fill="none" stroke="${C.red}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/>`; }
+    if (Math.hypot(w[0] - l[0], w[1] - l[1]) > 6) { draft.push(w.map(Math.round)); $('#layDraft').innerHTML = `<path d="${smooth(draft)}" fill="none" stroke="${C.red}" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/><path d="${rounded(straighten(draft))}" fill="none" stroke="${C.red}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/>`; }
     return;
   }
   if (marq) {
@@ -767,9 +799,9 @@ function endPtr(e) {
   if (pinch) { if (ptrs.size < 2) pinch = null; return; }
   if (draft) {
     if (draft.length > 3 && e.type !== 'pointercancel') {
-      const pts = simplify(draft, 5);
+      const pts = straighten(draft);
       snap();
-      const o = mk(uid(), 'path', 0, 0, 0, {pts, label:''});
+      const o = mk(uid(), 'path', 0, 0, 0, {pts, label:'', straight:1});
       items().push(o); sel = new Set([o.id]); save();
     }
     draft = null; $('#layDraft').innerHTML = ''; drawMode = false; renderAll(); return;
@@ -822,6 +854,7 @@ const IC = {
   del:'<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>',
   chairs:'<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 4.5h6M9 19.5h6M4.5 9v6M19.5 9v6"/>',
   text:'<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>',
+  straight:'<path d="M4 19h7V5h9"/>',
   rows:'<path d="M5 6h2M11 6h2M17 6h2M5 12h2M11 12h2M17 12h2M5 18h2M11 18h2M17 18h2"/>',
   front:'<path d="M12 20V8"/><path d="m6 13 6-6 6 6"/><path d="M5 4h14"/>',
 };
@@ -834,6 +867,7 @@ function renderCtx() {
   const B = [];
   if (one && one.t && T[one.t].chairs && !isStored(one)) B.push(['chairs', '配椅子']);
   if (!(one && one.t === 'path')) B.push(['rot', '轉 90°']);
+  if (one && one.t === 'path') B.push(['straight', one.straight ? '改彎線' : '拉直']);
   if (one && (one.t === 'text' || one.t === 'path' || one.k)) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
   if (list.length > 1 && !roomEdit && list.every(o => SEAT(o.t) && !isStored(o))) B.unshift(['rows', '排整齊']);
   B.push(['dup', '複製']);
@@ -860,6 +894,11 @@ $('#ctx').addEventListener('click', e => {
   const a = b.dataset.a, picked = selObjs();
   if (a === 'text') return editText(picked[0]);
   if (a === 'rows') return tidyRows(picked);
+  if (a === 'straight') {
+    const o = picked[0]; snap();
+    if (o.straight) o.straight = 0; else { o.pts = straighten(o.pts); o.straight = 1; }
+    save(); renderAll(); return;
+  }
   const list = a === 'chairs' ? picked : withChairs(picked);
   snap();
   if (a === 'rot') {
