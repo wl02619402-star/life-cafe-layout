@@ -1,0 +1,10 @@
+{
+  "name": "LIFE 場地排位",
+  "short_name": "場地排位",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F4EE",
+  "theme_color": "#F6F4EE"
+}

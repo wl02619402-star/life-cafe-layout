@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>LIFE 場地排位</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="場地排位">
+<meta name="theme-color" content="#F6F4EE">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6F4EE; --ink:#22211F; --ink2:#6B675E; --ink3:#A29D92; --rule:#E4E0D6;
+  --blue:#2F6FD0; --red:#D2402F; --hl:#F2A93B;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.hand{font-family:Iansui,"Kaiti TC","BiauKai",cursive}
+#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);width:100%;height:100vh;height:100dvh}
+
+/* ---------- top bar ---------- */
+header{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 10px 0 14px;
+  border-bottom:1px solid var(--rule);min-width:0}
+.brand{font-family:Iansui,cursive;font-size:21px;white-space:nowrap;padding-right:8px;letter-spacing:.02em}
+.brand b{font-weight:400;color:var(--ink2);font-size:15px;margin-left:4px}
+.tabs{display:flex;gap:2px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;align-self:stretch;align-items:flex-end}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;padding:10px 14px 12px;font-size:16px;color:var(--ink2);white-space:nowrap;flex:none}
+.tab.on{color:var(--ink);font-weight:600}
+.tab.on::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;border-radius:3px;background:var(--ink)}
+.tab .chev{display:inline-block;margin-left:4px;opacity:.45;font-weight:400;transform:translateY(-1px)}
+.tab.add{color:var(--ink3);font-size:15px}
+.tools{display:flex;gap:2px;flex:none;padding-bottom:4px}
+.ib{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--ink)}
+.ib:hover{background:#0000000a}
+.ib:disabled{color:var(--ink3);cursor:default;background:none}
+.ib svg{width:21px;height:21px}
+
+/* ---------- stage ---------- */
+#stage{position:relative;overflow:hidden;touch-action:none;min-height:0}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.item{transition:transform .55s cubic-bezier(.2,.75,.25,1),opacity .3s}
+.live .item,.live .fx{transition:none!important}
+.fx{transition:transform .3s}
+#layFx{pointer-events:none}
+.room #layFx{pointer-events:auto}
+.room #layItems{opacity:.28;pointer-events:none}
+.drawing{cursor:crosshair}
+.handle{cursor:grab}
+#stats{position:absolute;left:12px;top:10px;font-size:13px;color:var(--ink2);background:#F6F4EEe6;
+  padding:6px 10px;border-radius:9px;pointer-events:none;line-height:1.35}
+#stats b{color:var(--ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#stats .sep{display:inline-block;width:1px;height:11px;background:var(--ink3);margin:0 8px;vertical-align:-1px}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:2px;
+  background:#fff;border-radius:12px;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;padding:3px}
+.banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
+  background:var(--ink);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;font-size:14px;white-space:nowrap;
+  box-shadow:0 6px 20px #0003;max-width:calc(100% - 24px)}
+.banner span{overflow:hidden;text-overflow:ellipsis}
+.banner button{background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;font-weight:600;font-size:14px}
+.banner.red{background:var(--red)}
+.hidden{display:none!important}
+
+/* context toolbar */
+#ctx{position:absolute;display:flex;gap:2px;background:var(--ink);color:#fff;border-radius:12px;padding:4px;
+  box-shadow:0 6px 22px #00000038;z-index:5;white-space:nowrap}
+#ctx button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 9px 5px;border-radius:9px;font-size:11.5px;min-width:46px}
+#ctx button:hover{background:#ffffff1c}
+#ctx button svg{width:19px;height:19px}
+#ctx button.danger{color:#FFB2A6}
+#ctx .size{align-self:center;font-size:11.5px;color:#ffffff99;padding:0 8px 0 6px;font-variant-numeric:tabular-nums}
+
+/* ---------- tray ---------- */
+footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px calc(env(safe-area-inset-bottom) + 4px)}
+.tray{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+.tray::-webkit-scrollbar{display:none}
+.tool{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 6px 4px;border-radius:12px;
+  min-width:64px;font-size:12px;color:var(--ink2);touch-action:pan-x}
+.tool:hover{background:#0000000a}
+.tool svg{width:52px;height:40px;display:block;pointer-events:none}
+.tool.on{background:var(--ink);color:#fff}
+.tdiv{flex:none;width:1px;background:var(--rule);margin:8px 6px}
+
+/* ---------- menus & dialogs ---------- */
+.pop{position:fixed;z-index:20;background:#fff;border-radius:14px;padding:6px;min-width:200px;
+  box-shadow:0 2px 4px #0001,0 12px 40px #0000002a}
+.pop button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border-radius:9px;font-size:15px}
+.pop button:hover{background:#0000000a}
+.pop button svg{width:19px;height:19px;color:var(--ink2);flex:none}
+.pop button.danger{color:var(--red)}
+.pop button.danger svg{color:var(--red)}
+.pop hr{border:0;border-top:1px solid var(--rule);margin:5px 8px}
+.scrim{position:fixed;inset:0;z-index:30;background:#22211f40;display:grid;place-items:center;padding:20px}
+.dlg{background:var(--paper);border-radius:18px;padding:20px;width:min(360px,100%);box-shadow:0 20px 60px #0004}
+.dlg h3{margin:0 0 14px;font-size:17px;font-weight:600}
+.dlg p{margin:0 0 18px;color:var(--ink2);font-size:15px;line-height:1.5}
+.dlg input{width:100%;min-width:0;font:inherit;font-size:17px;padding:12px 14px;border-radius:11px;border:1.5px solid var(--rule);
+  background:#fff;outline:none;-webkit-user-select:text;user-select:text}
+.dlg input:focus{border-color:var(--ink)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.btn{padding:11px 18px;border-radius:11px;font-size:15px;font-weight:600}
+.btn.pri{background:var(--ink);color:#fff}
+.btn.del{background:var(--red);color:#fff}
+.btn.sec{color:var(--ink2)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 92px);transform:translateX(-50%) translateY(10px);
+  background:var(--ink);color:#fff;padding:10px 16px;border-radius:11px;font-size:14px;opacity:0;transition:.25s;
+  pointer-events:none;z-index:40;white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%)}
+@media (max-width:620px){
+  .brand b{display:none}
+  .brand{display:none}
+  header{padding-left:4px}
+  .brand{font-size:18px;padding-right:2px}
+  .tab{padding:10px 10px 12px;font-size:15px}
+  #stats{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">LIFE<b>場地排位</b></div>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="tools">
+      <button class="ib" id="bUndo" title="復原"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="ib" id="bRedo" title="重做"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <button class="ib" id="bShare" title="存成圖片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
+      <button class="ib" id="bMore" title="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
+    </div>
+  </header>
+  <main id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+          <path d="M50 0V100M0 50H100" stroke="#E7EAEF" stroke-width="1"/>
+          <path d="M0 0V100M0 0H100" stroke="#D6DBE3" stroke-width="1.3"/>
+        </pattern>
+      </defs>
+      <g id="world">
+        <g id="layBase"></g>
+        <g id="layFx"></g>
+        <g id="layItems"><g id="lPath"></g><g id="lChair"></g><g id="lFurn"></g><g id="lEq"></g><g id="lText"></g></g>
+        <g id="layDraft"></g>
+        <g id="laySel"></g>
+      </g>
+    </svg>
+    <div id="stats"></div>
+    <div id="ctx" class="hidden"></div>
+    <div id="bnRoom" class="banner hidden"><span>正在改場地：拖曳柱子、吧台、TV 等固定的東西</span><button id="bRoomDone">完成</button></div>
+    <div id="bnDraw" class="banner red hidden"><span>用手指在場地上畫出動線，放開就完成</span><button id="bDrawX">取消</button></div>
+    <div class="zoom">
+      <button class="ib" id="zIn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>
+      <button class="ib" id="zFit" title="看整個場地"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
+      <button class="ib" id="zOut" title="縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+    </div>
+  </main>
+  <footer><div class="tray" id="tray"></div></footer>
+</div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept=".json,application/json" class="hidden">
+
+<script>
+'use strict';
+/* =========================================================
+   基本設定（單位：公分；座標是東西的中心點）
+   ========================================================= */
+const KEY = 'life-layout-v3';
+const ROOM = {x:0, y:0, w:1545, h:1120};           // 約 15.5 × 11 公尺
+const STORE = {x:1640, y:0, w:460, h:1120};      // 右邊的收納區
+const ROOMX = 1590;                              // x 超過這條線＝收在收納區
+const BUMP = {x0:600, x1:950, d:130};          // 電視牆往外凸的那一塊
+const WALL = [[0,315],[170,315],[170,1120],[1400,1120],[1400,210],[1545,210],[1545,0],[BUMP.x1,0],[BUMP.x1,-BUMP.d],[BUMP.x0,-BUMP.d],[BUMP.x0,0],[0,0]];
+const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
+  wood:'#D3AC7C', woodS:'#7A5638', walnut:'#A8754A', chair:'#C49565', chairB:'#7F5434',
+  stool:'#A6AE89', stoolS:'#5F6648'};
+const T = {
+  chair:{w:44,h:44,n:'椅子',seat:1},
+  table:{w:110,h:60,n:'方桌',rs:1,chairs:1},
+  long:{w:95,h:240,n:'大長桌',rs:1,chairs:1},
+  high:{w:62,h:62,n:'高腳桌'},
+  stool:{w:36,h:36,n:'高腳椅',seat:1},
+  v:{w:46,h:46,n:'主唱'},
+  kb:{w:140,h:32,n:'鍵盤'},
+  drum:{w:46,h:28,n:'鼓'},
+  podium:{w:70,h:50,n:'講台',rs:1},
+  text:{n:'文字',rs:1},
+  path:{n:'動線'},
+};
+const RANK = {table:1, long:2, high:3, chair:4, stool:5, v:6, kb:7, drum:8, podium:9};
+const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
+const LAYER = {path:'lPath', chair:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq'};
+
+const $ = s => document.querySelector(s);
+const svg = $('#svg'), world = $('#world'), stage = $('#stage');
+const uid = () => Math.random().toString(36).slice(2, 9);
+const r5 = v => Math.round(v / 5) * 5;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const norm = a => ((Math.round(a) % 360) + 360) % 360;
+
+/* =========================================================
+   預設場地：照手繪草圖的位置，放大成約 15.5 × 11 公尺
+   家具數量照影片：方桌 10 張（各 4 椅）、大長桌 1 張（6 椅）、
+   高腳桌 2 張（高腳椅 4＋3）
+   ========================================================= */
+function defaultFixtures() {
+  return [
+    {id:'f1', k:'zone', x:289, y:65, w:232, h:130, r:0, label:'打卡牆'},
+    {id:'f2', k:'dash', x:509, y:73, w:100, h:84, r:0, label:'音控'},
+    {id:'f3', k:'box', x:775, y:-95, w:300, h:45, r:0, label:'TV'},
+    {id:'f4', k:'dash', x:1303, y:81, w:115, h:84, r:0, label:'音控'},
+    {id:'f5', k:'pillar', x:774, y:653, w:180, h:165, r:0, label:'柱子'},
+    {id:'f6', k:'box', x:565, y:980, w:775, h:90, r:0, label:'吧台'},
+    {id:'f7', k:'box', x:1287, y:1031, w:118, h:77, r:0, label:'冰箱'},
+    {id:'f8', k:'label', x:1473, y:104, r:0, label:'放雜物', vert:1, fs:26},
+    {id:'f9', k:'label', x:84, y:150, r:0, label:'往走廊', fs:24},
+  ];
+}
+const mk = (id, t, x, y, r = 0, o = {}) => Object.assign({id, t, x, y, r}, o);
+const STORED = STORE.x + 1;
+const N_TABLE = 10, N_CHAIR = 46;
+
+function defaultItems(mode) {
+  const it = [];
+  const used = new Set();
+  const cid = n => 'c' + n;
+  let cn = 1;
+  const chair = (x, y, r) => { const id = cid(cn++); it.push(mk(id, 'chair', x, y, r)); used.add(id); };
+  const tables = new Set();
+  const table = (x, y, withChairs = true) => {
+    const id = 't' + (tables.size + 1); tables.add(id); it.push(mk(id, 'table', x, y));
+    if (withChairs) [[-27,-40,180],[27,-40,180],[-27,40,0],[27,40,0]].forEach(([dx, dy, r]) => chair(x + dx, y + dy, r));
+  };
+  const stoolsAround = (ids, x, y) => ids.forEach((id, k) => {
+    const a = (-90 + k * 360 / ids.length) * Math.PI / 180;
+    it.push(mk(id, 'stool', Math.round(x + 50 * Math.cos(a)), Math.round(y + 50 * Math.sin(a))));
+  });
+  const high = (id, stools, x, y) => {
+    if (x === null) { it.push(mk(id, 'high', STORED, 0)); stools.forEach(s => it.push(mk(s, 'stool', STORED, 0))); return; }
+    it.push(mk(id, 'high', x, y)); stoolsAround(stools, x, y);
+  };
+  const S1 = ['s1', 's2', 's3', 's4'], S2 = ['s5', 's6', 's7'];
+  it.push(mk('k1', 'kb', 1094, 147, 33), mk('d1', 'drum', 1103, 236));
+
+  if (mode === 'orig') {
+    for (const y of [320, 470]) for (const x of [420, 580, 740]) table(x, y);   // 靠經文牆那區
+    for (const x of [840, 990, 1140]) table(x, 810);                           // 時鐘那面牆
+    table(280, 640);                                                           // 冷氣下面那張
+    it.push(mk('L1', 'long', 1250, 567));
+    [[1193, 90], [1307, 270]].forEach(([x, r]) => [-80, 0, 80].forEach(dy => chair(x, 567 + dy, r)));
+    high('H1', S1, 1000, 590); high('H2', S2, 420, 840);
+  }
+  if (mode === 'meet') {   // 面向 TV 排排坐
+    const L = [703, 651, 599, 547, 495], R = [845, 897, 949, 1001, 1053];
+    for (const y of [320, 410, 500]) [...L, ...R].forEach(x => chair(x, y, 0));
+    [...L.slice(1), ...R.slice(1)].forEach(x => chair(x, 600, 0));
+    it.push(mk('v1', 'v', 690, 60), mk('v2', 'v', 860, 60));
+    it.push(mk('L1', 'long', 1350, 567));
+    high('H1', S1, 1100, 850); high('H2', S2, 420, 840);
+  }
+  if (mode === 'eat') {
+    [[644,288],[922,288],[644,456],[922,456],[463,626],[1096,626]].forEach(([x, y]) => table(x, y));
+    [380, 505, 630, 755].forEach(x => table(x, 900, false));                   // 吧台前 4 張放食物
+    it.push(mk('L1', 'long', 1350, 567));
+    const pts = [[35,228],[248,235],[283,286],[300,756],[335,815],[396,838],[906,849]];
+    it.push(mk('p1', 'path', 0, 0, 0, {pts, label:'拿食物動線'}));
+    high('H1', S1, 1130, 860); high('H2', S2, null);
+  }
+  // 這個模式沒用到的，放收納區
+  for (let i = 1; i <= N_TABLE; i++) if (!tables.has('t' + i)) it.push(mk('t' + i, 'table', STORED, 0));
+  for (let i = 1; i <= N_CHAIR; i++) if (!used.has(cid(i))) it.push(mk(cid(i), 'chair', STORED, 0));
+  if (mode !== 'meet') it.push(mk('v1', 'v', STORED, 0), mk('v2', 'v', STORED, 0));
+  packStorage(it);
+  return it;
+}
+const BUILTIN = [
+  {id:'orig', name:'原始場地'},
+  {id:'meet', name:'聚會'},
+  {id:'eat', name:'吃飯'},
+];
+function defaults() {
+  return {v:1, cur:'orig', fixtures:defaultFixtures(),
+    modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, items:defaultItems(m.id)}))};
+}
+
+/* =========================================================
+   狀態、存檔、復原
+   ========================================================= */
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !S.modes || !S.modes.length) S = defaults();
+let sel = new Set();
+let roomEdit = false, drawMode = false;
+const undoS = [], redoS = [];
+const mode = () => S.modes.find(m => m.id === S.cur) || S.modes[0];
+const items = () => mode().items;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function snap() { undoS.push(JSON.stringify(S)); if (undoS.length > 100) undoS.shift(); redoS.length = 0; syncUndo(); }
+function undo() { if (!undoS.length) return; redoS.push(JSON.stringify(S)); S = JSON.parse(undoS.pop()); after(); }
+function redo() { if (!redoS.length) return; undoS.push(JSON.stringify(S)); S = JSON.parse(redoS.pop()); after(); }
+function after() { sel = new Set([...sel].filter(id => obj(id))); save(); renderAll(); }
+function syncUndo() { $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled = !redoS.length; }
+function obj(id) { return roomEdit ? S.fixtures.find(f => f.id === id) : items().find(i => i.id === id); }
+const selObjs = () => [...sel].map(obj).filter(Boolean);
+const TABLES = ['table', 'long', 'high'];
+function chairsOf(t) {   // 圍在桌子旁邊的椅子，搬桌子時一起帶走
+  if (roomEdit || !TABLES.includes(t.t) || isStored(t)) return [];
+  const {w, h} = size(t);
+  return items().filter(c => (c.t === 'chair' || c.t === 'stool') && !isStored(c) && (() => {
+    const [lx, ly] = rot(c.x - t.x, c.y - t.y, -(t.r || 0));
+    return t.t === 'high' ? Math.hypot(lx, ly) <= w / 2 + 36 : Math.abs(lx) <= w / 2 + 26 && Math.abs(ly) <= h / 2 + 34;
+  })());
+}
+function withChairs(list) { const out = new Set(list); list.forEach(o => chairsOf(o).forEach(c => out.add(c))); return [...out]; }
+const isStored = o => !o.k && o.x > ROOMX;
+
+/* =========================================================
+   尺寸與形狀
+   ========================================================= */
+function bounds(o) {   // 物件自己的座標系統（未旋轉）中的範圍
+  if (o.k) {
+    if (o.k === 'label') { const fs = o.fs || 24, n = [...o.label].length;
+      return o.vert ? box(fs * 1.1, n * fs * 1.12) : box(n * fs + 8, fs * 1.3); }
+    return box(o.w, o.h);
+  }
+  if (o.t === 'path') {
+    const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]);
+    return {x0:Math.min(...xs) - 10, y0:Math.min(...ys) - 10, x1:Math.max(...xs) + 10, y1:Math.max(...ys) + 10};
+  }
+  if (o.t === 'text') { const fs = o.fs || 28; return box(Math.max(fs, [...o.text].length * fs) + 10, fs * 1.35); }
+  return box(o.w || T[o.t].w, o.h || T[o.t].h);
+}
+function box(w, h) { return {x0:-w / 2, y0:-h / 2, x1:w / 2, y1:h / 2}; }
+function size(o) { const b = bounds(o); return {w:b.x1 - b.x0, h:b.y1 - b.y0}; }
+function rot(px, py, deg) { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [px * c - py * s, px * s + py * c]; }
+function corners(o) {
+  const b = bounds(o);
+  return [[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]].map(([px, py]) => { const [a, c] = rot(px, py, o.r || 0); return [o.x + a, o.y + c]; });
+}
+function aabb(list) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  list.forEach(o => corners(o).forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }));
+  return {x0, y0, x1, y1};
+}
+
+/* =========================================================
+   畫圖（每樣東西的 SVG）
+   ========================================================= */
+function label(txt, fs, color, vert) {
+  if (vert) {
+    const ch = [...txt], h = ch.length * fs * 1.12;
+    return `<text class="hand" font-size="${fs}" fill="${color}" text-anchor="middle">${ch.map((c, i) =>
+      `<tspan x="0" y="${-h / 2 + fs * 0.92 + i * fs * 1.12}">${esc(c)}</tspan>`).join('')}</text>`;
+  }
+  return `<text class="hand" font-size="${fs}" fill="${color}" text-anchor="middle" y="${fs * 0.35}">${esc(txt)}</text>`;
+}
+function smooth(p) {
+  if (p.length < 3) return 'M' + p.map(q => q.join(',')).join('L');
+  let d = `M${p[0]}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${c1.map(v => v.toFixed(1))} ${c2.map(v => v.toFixed(1))} ${p2}`;
+  }
+  return d;
+}
+function pathSVG(o) {
+  const p = o.pts, n = p.length, a = p[n - 2] || p[0], b = p[n - 1];
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const head = [ang + 2.6, ang - 2.6].map(t => `M${b}L${(b[0] + 26 * Math.cos(t)).toFixed(1)},${(b[1] + 26 * Math.sin(t)).toFixed(1)}`).join('');
+  let lab = '';
+  if (o.label) {   // 字放在最長那一段的旁邊
+    let best = 0, bi = 0;
+    for (let i = 0; i < n - 1; i++) { const L = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); if (L > best) { best = L; bi = i; } }
+    const q0 = p[bi], q1 = p[bi + 1] || q0, mx = (q0[0] + q1[0]) / 2, my = (q0[1] + q1[1]) / 2;
+    const vert = Math.abs(q1[1] - q0[1]) > Math.abs(q1[0] - q0[0]);
+    const fs = 24;
+    lab = `<g transform="translate(${vert ? mx - 28 : mx},${vert ? my : my - 26})">${label(o.label, fs, C.red, vert)}</g>`;
+  }
+  const d = smooth(p);
+  return `<path d="${d}" fill="none" stroke="transparent" stroke-width="34" stroke-linecap="round"/>
+    <path d="${d}" fill="none" stroke="${C.red}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/>
+    <path d="${head}" fill="none" stroke="${C.red}" stroke-width="4" stroke-linecap="round"/>${lab}`;
+}
+function itemSVG(o) {
+  const {w, h} = size(o);
+  switch (o.t) {
+    case 'chair': return `<rect x="-19" y="-20" width="38" height="34" rx="9" fill="${C.chair}" stroke="${C.chairB}" stroke-width="1.6"/>` +
+      `<rect x="-21" y="11" width="42" height="10.5" rx="5" fill="${C.chairB}"/>`;
+    case 'table': case 'long': {
+      const along = w >= h; let g = '';
+      for (const k of [-0.2, 0.17]) g += along
+        ? `<line x1="${-w / 2 + 10}" y1="${(k * h).toFixed(1)}" x2="${w / 2 - 14}" y2="${(k * h).toFixed(1)}"/>`
+        : `<line x1="${(k * w).toFixed(1)}" y1="${-h / 2 + 10}" x2="${(k * w).toFixed(1)}" y2="${h / 2 - 14}"/>`;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" fill="${o.t === 'long' ? C.walnut : C.wood}" stroke="${C.woodS}" stroke-width="1.6"/>` +
+        `<g stroke="${C.woodS}" stroke-opacity=".22" stroke-width="1.2" stroke-linecap="round">${g}</g>` +
+        (o.t === 'long' ? label('大長桌', clamp(Math.min(w, h) * 0.36, 16, 28), '#FFF7EA', !along) : '');
+    }
+    case 'high': return `<circle r="${w / 2}" fill="${C.wood}" stroke="${C.woodS}" stroke-width="1.6"/><circle r="8" fill="none" stroke="${C.woodS}" stroke-opacity=".45" stroke-width="1.2"/>`;
+    case 'stool': return `<circle r="${w / 2}" fill="${C.stool}" stroke="${C.stoolS}" stroke-width="1.5"/>`;
+    case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
+    case 'kb': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="${C.blue}" fill-opacity=".06" stroke="${C.blue}" stroke-width="2.2"/>${label('KB', 22, C.blue)}`;
+    case 'drum': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="2" fill="${C.blue}" fill-opacity=".06" stroke="${C.blue}" stroke-width="2.2"/>${label('D', 20, C.blue)}`;
+    case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
+    case 'text': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>${label(o.text, o.fs || 28, C.ink)}`;
+    case 'path': return pathSVG(o);
+  }
+  return '';
+}
+function fxSVG(f) {
+  const {w, h} = f, lab = f.label || '';
+  const fs = f.fs || clamp(Math.min(h * 0.42, (w / Math.max(1, [...lab].length)) * 0.85), 16, 38);
+  const R = `x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"`;
+  switch (f.k) {
+    case 'zone': return `<rect ${R} fill="${C.blue}" fill-opacity=".045" stroke="${C.blue}" stroke-width="2.6"/>${label(lab, fs, C.blue)}`;
+    case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, C.blue)}`;
+    case 'pillar': return `<rect ${R} rx="5" fill="#ECE8DE" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
+    case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, C.ink2, f.vert)}`; }
+    default: return `<rect ${R} rx="6" fill="#fff" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
+  }
+}
+function baseSVG(withStore) {
+  const pts = WALL.map(p => p.join(',')).join(' ');
+  return `<rect x="-3000" y="-3000" width="8000" height="8000" fill="#F6F4EE"/>` +
+    (withStore ? `<rect x="${STORE.x}" y="${STORE.y}" width="${STORE.w}" height="${STORE.h}" rx="18" fill="#EFECE3" stroke="#CFC9BB" stroke-width="2" stroke-dasharray="10 8"/>
+      <text class="hand" x="${STORE.x + 20}" y="${STORE.y - 16}" font-size="24" fill="${C.ink2}">收納區 · 這個模式沒擺出來的</text>` : '') +
+    `<polygon points="${pts}" fill="#fff"/><polygon points="${pts}" fill="url(#grid)"/>` +
+    `<polyline points="${pts}" fill="none" stroke="${C.ink}" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/>` +
+    `<g transform="translate(170,${ROOM.h + 45})"><path d="M0 -7V7M0 0H100M100 -7V7" stroke="${C.ink2}" stroke-width="2.2" fill="none"/>` +
+    `<text class="hand" x="114" y="8" font-size="22" fill="${C.ink2}">1 公尺</text></g>`;
+}
+
+/* =========================================================
+   畫面更新
+   ========================================================= */
+const nodes = new Map(), fnodes = new Map();
+const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.pts, o.vert]);
+function renderItems() {
+  const seen = new Set();
+  for (const o of items()) {
+    seen.add(o.id);
+    let n = nodes.get(o.id);
+    if (!n) {
+      n = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      n.setAttribute('class', 'item'); n.dataset.id = o.id;
+      n.style.transform = tf(o); n._tf = tf(o); n.style.opacity = 0;
+      $('#' + (LAYER[o.t] || 'lFurn')).appendChild(n);
+      nodes.set(o.id, n);
+      requestAnimationFrame(() => requestAnimationFrame(() => n.style.opacity = 1));
+    }
+    const k = keyOf(o);
+    if (n._k !== k) { n.innerHTML = itemSVG(o); n._k = k; }
+    const t = tf(o);
+    if (n._tf !== t) { n.style.transform = t; n._tf = t; }
+  }
+  for (const [id, n] of nodes) if (!seen.has(id)) { n.remove(); nodes.delete(id); }
+}
+function renderFx() {
+  const seen = new Set(), lay = $('#layFx');
+  for (const f of S.fixtures) {
+    seen.add(f.id);
+    let n = fnodes.get(f.id);
+    if (!n) { n = document.createElementNS('http://www.w3.org/2000/svg', 'g'); n.setAttribute('class', 'fx'); n.dataset.id = f.id; lay.appendChild(n); fnodes.set(f.id, n); }
+    const k = keyOf(f); if (n._k !== k) { n.innerHTML = fxSVG(f); n._k = k; }
+    const t = tf(f); if (n._tf !== t) { n.style.transform = t; n._tf = t; }
+  }
+  for (const [id, n] of fnodes) if (!seen.has(id)) { n.remove(); fnodes.delete(id); }
+}
+let hideCtx = false;
+function renderSel() {
+  const lay = $('#laySel'), s = cam.s, list = selObjs();
+  let h = '';
+  for (const o of list) {
+    const b = bounds(o), p = 5 / s;
+    h += `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})"><rect x="${b.x0 - p}" y="${b.y0 - p}" width="${b.x1 - b.x0 + 2 * p}" height="${b.y1 - b.y0 + 2 * p}" rx="${6 / s}" fill="${C.hl}" fill-opacity=".1" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
+  }
+  if (list.length === 1 && !drag) {
+    const o = list[0], b = bounds(o), p = 5 / s, hs = 11 / s;
+    h += `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">`;
+    if (o.t !== 'path') {
+      const ty = b.y0 - p - 34 / s;
+      h += `<line x1="0" y1="${b.y0 - p}" x2="0" y2="${ty}" stroke="${C.hl}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <circle class="handle" data-h="rot" cx="0" cy="${ty}" r="${hs}" fill="#fff" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        <circle data-h="rot" cx="0" cy="${ty}" r="${hs * 2}" fill="transparent"/>
+        <path d="M${-hs * .45},${ty - hs * .1}a${hs * .5},${hs * .5} 0 1 1 ${hs * .3},${hs * .45}" fill="none" stroke="${C.ink}" stroke-width="1.6" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+    }
+    if ((o.k && o.k !== 'label') || (T[o.t] && T[o.t].rs)) {
+      h += `<rect class="handle" data-h="rs" x="${b.x1 + p - hs * .8}" y="${b.y1 + p - hs * .8}" width="${hs * 1.6}" height="${hs * 1.6}" rx="${3 / s}" fill="#fff" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        <rect data-h="rs" x="${b.x1 + p - hs * 1.8}" y="${b.y1 + p - hs * 1.8}" width="${hs * 3.6}" height="${hs * 3.6}" fill="transparent"/>`;
+    }
+    h += '</g>';
+  }
+  if (marq) {
+    const x = Math.min(marq.a[0], marq.b[0]), y = Math.min(marq.a[1], marq.b[1]);
+    h += `<rect x="${x}" y="${y}" width="${Math.abs(marq.a[0] - marq.b[0])}" height="${Math.abs(marq.a[1] - marq.b[1])}" fill="${C.hl}" fill-opacity=".08" stroke="${C.hl}" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+  }
+  lay.innerHTML = h;
+  renderCtx();
+}
+function renderStats() {
+  const its = items();
+  const inRoom = its.filter(o => !isStored(o)), st = its.filter(isStored);
+  const cnt = (l, ...ts) => l.filter(o => ts.includes(o.t)).length;
+  const seats = cnt(inRoom, 'chair', 'stool');
+  const tables = cnt(inRoom, 'table', 'long', 'high');
+  let h = `<b>${seats}</b> 個座位<span class="sep"></span><b>${tables}</b> 張桌子`;
+  const sc = cnt(st, 'chair', 'stool'), stb = cnt(st, 'table', 'long', 'high');
+  if (sc || stb) h += `<br>收納區：${sc ? `椅子 ${sc}` : ''}${sc && stb ? '、' : ''}${stb ? `桌子 ${stb}` : ''}`;
+  $('#stats').innerHTML = h;
+}
+function renderTabs() {
+  $('#tabs').innerHTML = S.modes.map(m => `<button class="tab${m.id === S.cur ? ' on' : ''}" data-m="${m.id}">${esc(m.name)}${m.id === S.cur ? '<span class="chev">▾</span>' : ''}</button>`).join('') +
+    `<button class="tab add" data-m="+">＋ 新模式</button>`;
+  const on = $('#tabs .on'); if (on) on.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+function renderAll() {
+  stage.classList.toggle('room', roomEdit);
+  $('#bnRoom').classList.toggle('hidden', !roomEdit);
+  $('#bnDraw').classList.toggle('hidden', !drawMode);
+  svg.classList.toggle('drawing', drawMode);
+  renderFx(); renderItems(); renderSel(); renderStats(); renderTabs(); renderTray(); syncUndo();
+}
+
+/* =========================================================
+   鏡頭（縮放、平移）
+   ========================================================= */
+const cam = {s:1, tx:0, ty:0};
+let camTouched = false;
+function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); }
+function fit() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const narrow = W / H < 1.25;
+  const b = narrow ? {x0:-20, y0:-BUMP.d - 30, x1:ROOM.w + 16, y1:ROOM.h + 70} : {x0:-20, y0:-BUMP.d - 50, x1:STORE.x + STORE.w + 20, y1:ROOM.h + 70};
+  const pad = 14, top = 54;
+  const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - top - pad - 8) / (b.y1 - b.y0));
+  cam.s = s;
+  cam.tx = (W - (b.x1 - b.x0) * s) / 2 - b.x0 * s;
+  cam.ty = top + (H - top - pad - (b.y1 - b.y0) * s) / 2 - b.y0 * s;
+  camTouched = false; applyCam();
+}
+function zoomAt(f, sx, sy) {
+  const ns = clamp(cam.s * f, 0.12, 5); const k = ns / cam.s;
+  cam.tx = sx - (sx - cam.tx) * k; cam.ty = sy - (sy - cam.ty) * k; cam.s = ns; camTouched = true; applyCam();
+}
+function local(e) { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function toW([sx, sy]) { return [(sx - cam.tx) / cam.s, (sy - cam.ty) / cam.s]; }
+function toS([wx, wy]) { return [wx * cam.s + cam.tx, wy * cam.s + cam.ty]; }
+
+/* =========================================================
+   手勢：點選、拖曳、框選、旋轉、縮放、兩指
+   ========================================================= */
+const ptrs = new Map();
+let drag = null, marq = null, pinch = null, lastTap = {id:null, t:0};
+function selectable(id) { return roomEdit ? S.fixtures.some(f => f.id === id) : items().some(o => o.id === id); }
+function startPinch() {
+  const [a, b] = [...ptrs.values()];
+  pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]), m:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cam:{...cam}};
+}
+svg.addEventListener('pointerdown', e => {
+  closePop();
+  try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+  ptrs.set(e.pointerId, local(e));
+  if (ptrs.size === 2) {
+    if (drag && drag.moved) finishDrag();
+    drag = null; marq = null; draft = null; $('#layDraft').innerHTML = ''; world.classList.remove('live');
+    startPinch(); renderSel(); return;
+  }
+  if (ptrs.size > 2) return;
+  const sp = local(e), w = toW(sp);
+  if (e.button === 1 || spaceDown) { drag = {type:'pan', sp, cam:{...cam}}; return; }
+  if (drawMode) { draft = [w.map(Math.round)]; return; }
+  const hEl = e.target.closest('[data-h]');
+  if (hEl && sel.size === 1) {
+    const o = selObjs()[0];
+    drag = {type:hEl.dataset.h, o, orig:JSON.parse(JSON.stringify(o)), sp, moved:false};
+    return;
+  }
+  const n = e.target.closest('[data-id]');
+  const id = n && n.dataset.id;
+  if (id && selectable(id)) {
+    const multi = e.shiftKey || e.metaKey || e.ctrlKey;
+    let toggled = false;
+    if (multi) { if (sel.has(id)) { sel.delete(id); toggled = true; } else sel.add(id); }
+    else if (!sel.has(id)) sel = new Set([id]);
+    drag = {type:'move', id, sp, w, moved:false, toggled, orig:selObjs().map(o => ({o, x:o.x, y:o.y}))};
+    renderSel();
+  } else {
+    if (!(e.shiftKey || e.metaKey)) sel.clear();
+    marq = {a:w, b:w, base:new Set(sel), sp};
+    renderSel();
+  }
+});
+svg.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const sp = local(e); ptrs.set(e.pointerId, sp);
+  if (pinch && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const s = clamp(pinch.cam.s * d / pinch.d, 0.12, 5);
+    const wm = [(pinch.m[0] - pinch.cam.tx) / pinch.cam.s, (pinch.m[1] - pinch.cam.ty) / pinch.cam.s];
+    cam.s = s; cam.tx = m[0] - wm[0] * s; cam.ty = m[1] - wm[1] * s; camTouched = true; applyCam();
+    return;
+  }
+  const w = toW(sp);
+  if (draft) {
+    const l = draft[draft.length - 1];
+    if (Math.hypot(w[0] - l[0], w[1] - l[1]) > 6) { draft.push(w.map(Math.round)); $('#layDraft').innerHTML = `<path d="${smooth(draft)}" fill="none" stroke="${C.red}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/>`; }
+    return;
+  }
+  if (marq) {
+    marq.b = w;
+    const x0 = Math.min(marq.a[0], w[0]), x1 = Math.max(marq.a[0], w[0]), y0 = Math.min(marq.a[1], w[1]), y1 = Math.max(marq.a[1], w[1]);
+    sel = new Set(marq.base);
+    const pool = roomEdit ? S.fixtures : items();
+    pool.forEach(o => { const b = aabb([o]); const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; if (cx > x0 && cx < x1 && cy > y0 && cy < y1) sel.add(o.id); });
+    renderSel(); return;
+  }
+  if (!drag) return;
+  if (drag.type === 'pan') { cam.tx = drag.cam.tx + sp[0] - drag.sp[0]; cam.ty = drag.cam.ty + sp[1] - drag.sp[1]; camTouched = true; applyCam(); return; }
+  if (!drag.moved) {
+    if (Math.hypot(sp[0] - drag.sp[0], sp[1] - drag.sp[1]) < 5) return;
+    drag.moved = true; snap(); world.classList.add('live');
+    if (drag.type === 'move') drag.orig = withChairs(selObjs()).map(o => ({o, x:o.x, y:o.y}));
+    if (drag.type === 'rot') drag.kids = chairsOf(drag.o).map(c => ({c, x:c.x, y:c.y, r:c.r || 0}));
+  }
+  if (drag.type === 'move') {
+    const dx = r5(w[0] - drag.w[0]), dy = r5(w[1] - drag.w[1]);
+    drag.orig.forEach(({o, x, y}) => { o.x = x + dx; o.y = y + dy; });
+  } else if (drag.type === 'rot') {
+    const o = drag.o; let a = Math.atan2(w[1] - o.y, w[0] - o.x) * 180 / Math.PI + 90;
+    o.r = e.altKey ? norm(a) : norm(Math.round(a / 15) * 15);
+    const dr = o.r - (drag.orig.r || 0);
+    (drag.kids || []).forEach(k => { const [dx, dy] = rot(k.x - drag.orig.x, k.y - drag.orig.y, dr); k.c.x = Math.round(o.x + dx); k.c.y = Math.round(o.y + dy); k.c.r = norm(k.r + dr); });
+  } else if (drag.type === 'rs') {
+    const o = drag.o, [lx, ly] = rot(w[0] - o.x, w[1] - o.y, -(o.r || 0));
+    if (o.t === 'text') o.fs = clamp(Math.round(Math.abs(ly) * 2 / 1.35), 12, 120);
+    else { o.w = Math.max(20, r5(Math.abs(lx) * 2 - 10)); o.h = Math.max(20, r5(Math.abs(ly) * 2 - 10)); }
+  }
+  roomEdit ? renderFx() : renderItems();
+  renderSel();
+});
+function finishDrag(d = drag) {
+  world.classList.remove('live');
+  if (d && d.moved) { save(); renderStats(); }
+}
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) pinch = null; return; }
+  if (draft) {
+    if (draft.length > 3 && e.type !== 'pointercancel') {
+      const pts = simplify(draft, 5);
+      snap();
+      const o = mk(uid(), 'path', 0, 0, 0, {pts, label:''});
+      items().push(o); sel = new Set([o.id]); save();
+    }
+    draft = null; $('#layDraft').innerHTML = ''; drawMode = false; renderAll(); return;
+  }
+  if (marq) { marq = null; renderSel(); return; }
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.type === 'move' && !d.moved) {
+    if (!d.toggled && !(e.shiftKey || e.metaKey) && sel.size > 1) sel = new Set([d.id]);
+    const now = Date.now();
+    if (lastTap.id === d.id && now - lastTap.t < 380) { lastTap = {id:null, t:0}; editText(obj(d.id)); }
+    else lastTap = {id:d.id, t:now};
+  }
+  finishDrag(d); renderSel();
+}
+svg.addEventListener('pointerup', endPtr);
+svg.addEventListener('pointercancel', endPtr);
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const sp = local(e);
+  if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), sp[0], sp[1]);
+  else { cam.tx -= e.deltaX; cam.ty -= e.deltaY; camTouched = true; applyCam(); }
+}, {passive:false});
+let gScale = 1;   // Safari 觸控板捏合
+stage.addEventListener('gesturestart', e => { e.preventDefault(); gScale = 1; });
+stage.addEventListener('gesturechange', e => { e.preventDefault(); if (ptrs.size >= 2) return; const sp = local(e); zoomAt(e.scale / gScale, sp[0], sp[1]); gScale = e.scale; });
+document.addEventListener('gesturestart', e => e.preventDefault());
+let draft = null;
+function simplify(pts, eps) {   // Ramer–Douglas–Peucker
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  let dmax = 0, idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const d = Math.abs((b[1] - a[1]) * p[0] - (b[0] - a[0]) * p[1] + b[0] * a[1] - b[1] * a[0]) / L;
+    if (d > dmax) { dmax = d; idx = i; }
+  }
+  if (dmax > eps) return simplify(pts.slice(0, idx + 1), eps).slice(0, -1).concat(simplify(pts.slice(idx), eps));
+  return [a, b];
+}
+
+/* =========================================================
+   選取後出現的工具列
+   ========================================================= */
+const IC = {
+  rot:'<path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4v7h-7"/>',
+  dup:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  store:'<path d="M3 7h18l-1.5 12.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5Z"/><path d="M9 3h6"/><path d="M9.5 12h5"/>',
+  out:'<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  del:'<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>',
+  chairs:'<rect x="8" y="8" width="8" height="8" rx="1"/><path d="M9 4.5h6M9 19.5h6M4.5 9v6M19.5 9v6"/>',
+  text:'<path d="M5 6V4h14v2"/><path d="M12 4v16"/><path d="M9 20h6"/>',
+  front:'<path d="M12 20V8"/><path d="m6 13 6-6 6 6"/><path d="M5 4h14"/>',
+};
+const icon = (k, w = 19) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+function renderCtx() {
+  const el = $('#ctx'), list = selObjs();
+  if (!list.length || drag && drag.moved || marq || pinch) { el.classList.add('hidden'); return; }
+  const one = list.length === 1 ? list[0] : null;
+  const allStored = list.every(isStored), anyStorable = list.some(o => !o.k && !['path', 'text'].includes(o.t) && !isStored(o));
+  const B = [];
+  if (one && one.t && T[one.t].chairs && !isStored(one)) B.push(['chairs', '配椅子']);
+  if (!(one && one.t === 'path')) B.push(['rot', '轉 90°']);
+  if (one && (one.t === 'text' || one.t === 'path' || one.k)) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
+  B.push(['dup', '複製']);
+  if (allStored && !roomEdit) B.push(['out', '擺出來']);
+  else if (anyStorable && !roomEdit) B.push(['store', '收起來']);
+  B.push(['del', '刪除']);
+  let sz = '';
+  if (one && (one.k ? one.k !== 'label' : !['path', 'text'].includes(one.t))) { const {w, h} = size(one); sz = `<span class="size">${Math.round(w)}×${Math.round(h)}</span>`; }
+  else if (list.length > 1) sz = `<span class="size">${list.length} 樣</span>`;
+  el.innerHTML = sz + B.map(([k, t]) => `<button data-a="${k}"${k === 'del' ? ' class="danger"' : ''}>${icon(k === 'out' ? 'out' : k)}${t}</button>`).join('');
+  el.classList.remove('hidden');
+  const b = aabb(list), [sx0, sy0] = toS([b.x0, b.y0]), [sx1, sy1] = toS([b.x1, b.y1]);
+  const W = stage.clientWidth, H = stage.clientHeight, ew = el.offsetWidth, eh = el.offsetHeight;
+  let x = clamp((sx0 + sx1) / 2 - ew / 2, 8, W - ew - 8);
+  const gap = one && one.t !== 'path' ? 58 : 14;
+  let y = sy0 - eh - gap;
+  if (y < 8) y = sy1 + 20;
+  if (y + eh > H - 8) y = clamp(sy0 - eh - 14, 8, H - eh - 8);
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+}
+$('#ctx').addEventListener('pointerdown', e => e.stopPropagation());
+$('#ctx').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, picked = selObjs();
+  if (a === 'text') return editText(picked[0]);
+  const list = a === 'chairs' ? picked : withChairs(picked);
+  snap();
+  if (a === 'rot') {
+    if (list.length === 1) list[0].r = norm((list[0].r || 0) + 90);
+    else {
+      const bb = picked.length === 1 ? null : aabb(list);
+      const cx = bb ? r5((bb.x0 + bb.x1) / 2) : picked[0].x, cy = bb ? r5((bb.y0 + bb.y1) / 2) : picked[0].y;
+      list.forEach(o => { const dx = o.x - cx, dy = o.y - cy; o.x = cx - dy; o.y = cy + dx; o.r = norm((o.r || 0) + 90); });
+    }
+  }
+  if (a === 'dup') {
+    const pool = roomEdit ? S.fixtures : items(), ns = [];
+    const stored = list.every(isStored), dx = stored ? 0 : 30;
+    list.forEach(o => { const c = JSON.parse(JSON.stringify(o)); c.id = (roomEdit ? 'f' : '') + uid(); c.x += dx; c.y += 30; pool.push(c); if (picked.includes(o)) ns.push(c.id); });
+    if (stored) packStorage(pool);
+    sel = new Set(ns);
+  }
+  if (a === 'del') {
+    const gone = new Set(list);
+    if (roomEdit) S.fixtures = S.fixtures.filter(o => !gone.has(o));
+    else mode().items = items().filter(o => !gone.has(o));
+    sel.clear();
+  }
+  if (a === 'store') { list.forEach(o => { if (!o.k && !['path', 'text'].includes(o.t)) o.x = STORED; }); packStorage(items()); sel.clear(); toast('收到右邊的收納區了'); }
+  if (a === 'out') {
+    const moving = new Set(picked);
+    picked.forEach(o => { o.r = 0; [o.x, o.y] = findFree(o, moving); moving.delete(o); });
+    packStorage(items());
+  }
+  if (a === 'chairs') autoChairs(list[0]);
+  save(); renderAll();
+});
+
+/* =========================================================
+   收納區整理、自動配椅子
+   ========================================================= */
+function packStorage(list) {
+  const st = list.filter(o => !o.k && o.x > ROOMX).sort((a, b) => (RANK[a.t] || 9) - (RANK[b.t] || 9) || String(a.id).localeCompare(String(b.id), 'en', {numeric:true}));
+  let x = STORE.x + 22, y = STORE.y + 24, rowH = 0, last = null;
+  for (const o of st) {
+    const w = o.w || T[o.t].w, h = o.h || T[o.t].h;
+    if (last && last !== o.t && x > STORE.x + 22) { x = STORE.x + 22; y += rowH + 18; rowH = 0; }
+    if (x + w > STORE.x + STORE.w - 18) { x = STORE.x + 22; y += rowH + 10; rowH = 0; }
+    o.x = x + w / 2; o.y = y + h / 2; o.r = 0;
+    x += w + 10; rowH = Math.max(rowH, h); last = o.t;
+  }
+}
+function autoChairs(t) {
+  const {w, h} = size(t), along = w >= h, L = along ? w : h, Ds = along ? h : w;
+  const n = Math.max(1, Math.floor((L + 4) / 54));
+  const spots = [];
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) * L / n - L / 2, off = Ds / 2 + 10;
+    if (along) spots.push([u, -off, 180], [u, off, 0]);
+    else spots.push([-off, u, 90], [off, u, 270]);
+  }
+  const its = items(), chairsIn = its.filter(o => o.t === 'chair' && !isStored(o));
+  let took = 0, made = 0;
+  const free = its.filter(o => o.t === 'chair' && isStored(o));
+  for (const [lx, ly, lr] of spots) {
+    const [dx, dy] = rot(lx, ly, t.r || 0), x = r5(t.x + dx), y = r5(t.y + dy);
+    if (chairsIn.some(c => Math.hypot(c.x - x, c.y - y) < 26)) continue;
+    let c = free.shift();
+    if (c) took++; else { c = mk(uid(), 'chair', 0, 0); its.push(c); made++; }
+    c.x = x; c.y = y; c.r = norm(lr + (t.r || 0)); chairsIn.push(c);
+  }
+  packStorage(its);
+  if (!took && !made) toast('這張桌子已經有椅子了');
+  else toast(took && made ? `從收納區拿了 ${took} 張，另外新增 ${made} 張` : took ? `從收納區拿了 ${took} 張椅子` : `新增了 ${made} 張椅子（收納區沒椅子了）`);
+}
+function findFree(o, skip = new Set()) {   // 從畫面中間往外找一個沒東西的空位
+  const [cx, cy] = viewCenterInRoom(), {w, h} = size(o);
+  const solid = [...S.fixtures.filter(f => f.k !== 'label'), ...items().filter(i => !isStored(i) && i.t !== 'path' && i.t !== 'text' && !skip.has(i))].map(i => aabb([i]));
+  const hit = (x, y) => x - w / 2 < 177 || x + w / 2 > 1393 || y - h / 2 < ((x + w / 2 > BUMP.x0 && x - w / 2 < BUMP.x1) ? -BUMP.d + 8 : 8) || y + h / 2 > 1112 ||
+    solid.some(b => x + w / 2 + 6 > b.x0 && x - w / 2 - 6 < b.x1 && y + h / 2 + 6 > b.y0 && y - h / 2 - 6 < b.y1);
+  for (let rad = 0; rad < 700; rad += 20)
+    for (let k = 0, n = Math.max(1, Math.round(rad / 10)); k < n; k++) {
+      const a = k / n * Math.PI * 2, x = r5(cx + rad * Math.cos(a)), y = r5(cy + rad * Math.sin(a));
+      if (!hit(x, y)) return [x, y];
+    }
+  return [cx, cy];
+}
+function viewCenterInRoom() {
+  const [cx, cy] = toW([stage.clientWidth / 2, stage.clientHeight / 2]);
+  return [r5(clamp(cx, 240, 1340)), r5(clamp(cy, 200, 950))];
+}
+
+/* =========================================================
+   下方家具列（點一下加到中間，或直接拖到場地上）
+   ========================================================= */
+function trayIcon(o) {
+  const b = aabb([o]), pad = 6, w = b.x1 - b.x0 + pad * 2, h = b.y1 - b.y0 + pad * 2;
+  const inner = o.k ? fxSVG(o) : itemSVG(o);
+  return `<svg viewBox="${b.x0 - pad} ${b.y0 - pad} ${w} ${h}" preserveAspectRatio="xMidYMid meet"><g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${inner}</g></svg>`;
+}
+function trayDefs() {
+  if (roomEdit) return [
+    {key:'box', o:{k:'box', x:0, y:0, w:150, h:80, r:0, label:'方塊'}},
+    {key:'pillar', o:{k:'pillar', x:0, y:0, w:100, h:100, r:0, label:'柱子'}},
+    {key:'zone', o:{k:'zone', x:0, y:0, w:150, h:90, r:0, label:'藍框區'}},
+    {key:'dash', o:{k:'dash', x:0, y:0, w:120, h:80, r:0, label:'虛線區'}},
+    {key:'label', o:{k:'label', x:0, y:0, r:0, label:'文字', fs:24}},
+  ];
+  return [
+    {key:'chair', o:mk('', 'chair', 0, 0)},
+    {key:'table', o:mk('', 'table', 0, 0)},
+    {key:'long', o:mk('', 'long', 0, 0, 0, {w:255, h:74})},
+    {key:'high', o:mk('', 'high', 0, 0)},
+    {key:'stool', o:mk('', 'stool', 0, 0)},
+    {div:1},
+    {key:'v', o:mk('', 'v', 0, 0)},
+    {key:'kb', o:mk('', 'kb', 0, 0)},
+    {key:'drum', o:mk('', 'drum', 0, 0)},
+    {key:'podium', o:mk('', 'podium', 0, 0)},
+    {div:1},
+    {key:'path', o:mk('', 'path', 0, 0, 0, {pts:[[-60,20],[-20,-18],[20,18],[60,-20]], label:''})},
+    {key:'text', o:mk('', 'text', 0, 0, 0, {text:'文字', fs:30})},
+  ];
+}
+let trayMode = null;
+function renderTray() {
+  const m = roomEdit ? 'r' : 'n';
+  const el = $('#tray');
+  if (trayMode !== m) {
+    el.innerHTML = trayDefs().map(d => d.div ? '<span class="tdiv"></span>' :
+      `<button class="tool" data-k="${d.key}">${trayIcon(d.o)}<span>${d.key === 'path' ? '畫動線' : d.o.k ? FXK[d.key] : T[d.key].n}</span></button>`).join('');
+    trayMode = m;
+  }
+  el.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', b.dataset.k === 'path' && drawMode));
+}
+function newObj(key, x, y) {
+  if (roomEdit) {
+    const d = trayDefs().find(d => d.key === key).o;
+    const f = JSON.parse(JSON.stringify(d)); f.id = 'f' + uid(); f.x = x; f.y = y; return f;
+  }
+  if (key === 'text') return mk(uid(), 'text', x, y, 0, {text:'文字', fs:30});
+  return mk(uid(), key, x, y, key === 'long' ? 0 : 0);
+}
+let tdrag = null;
+$('#tray').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.tool'); if (!b) return;
+  closePop();
+  tdrag = {key:b.dataset.k, sx:e.clientX, sy:e.clientY, id:null, btn:b, pid:e.pointerId};
+});
+window.addEventListener('pointermove', e => {
+  if (!tdrag || e.pointerId !== tdrag.pid || tdrag.key === 'path') return;
+  const r = svg.getBoundingClientRect();
+  const over = e.clientY < r.bottom - 4 && e.clientY > r.top;
+  if (!tdrag.id) {
+    if (!over || Math.hypot(e.clientX - tdrag.sx, e.clientY - tdrag.sy) < 8) return;
+    snap();
+    const w = toW([e.clientX - r.left, e.clientY - r.top]);
+    const o = newObj(tdrag.key, r5(w[0]), r5(w[1]));
+    (roomEdit ? S.fixtures : items()).push(o);
+    tdrag.id = o.id; sel = new Set([o.id]);
+    world.classList.add('live');
+    try { tdrag.btn.releasePointerCapture(e.pointerId); } catch (err) {}
+    renderAll();
+  }
+  const o = obj(tdrag.id); if (!o) return;
+  const w = toW([e.clientX - r.left, e.clientY - r.top]);
+  o.x = r5(w[0]); o.y = r5(w[1] - 20 / cam.s);
+  drag = {type:'tray', moved:true};
+  roomEdit ? renderFx() : renderItems(); renderSel();
+});
+function endTray(e) {
+  if (!tdrag || e.pointerId !== tdrag.pid) return;
+  const t = tdrag; tdrag = null; drag = null;
+  world.classList.remove('live');
+  if (t.id) {
+    const r = svg.getBoundingClientRect();
+    if (e.type === 'pointercancel' || e.clientY > r.bottom) {   // 拖回下面＝不要了
+      S = JSON.parse(undoS.pop()); sel.clear(); renderAll(); return;
+    }
+    const o = obj(t.id);
+    save(); renderAll();
+    if (o && o.t === 'text') editText(o);
+    return;
+  }
+  if (e.type === 'pointercancel' || Math.hypot(e.clientX - t.sx, e.clientY - t.sy) > 10) return;
+  if (t.key === 'path') { drawMode = !drawMode; sel.clear(); renderAll(); return; }
+  // 點一下：放在畫面中間附近
+  snap();
+  const pool = roomEdit ? S.fixtures : items();
+  const o = newObj(t.key, 0, 0);
+  [o.x, o.y] = roomEdit ? viewCenterInRoom() : findFree(o);
+  pool.push(o); sel = new Set([o.id]); save(); renderAll();
+  if (o.t === 'text') editText(o);
+}
+window.addEventListener('pointerup', endTray);
+window.addEventListener('pointercancel', endTray);
+
+/* =========================================================
+   模式分頁
+   ========================================================= */
+$('#tabs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  const id = b.dataset.m;
+  if (id === '+') {
+    const name = await ask('新的排法叫什麼？', '', `例如：小組時間、聖誕晚會`, '建立');
+    if (!name) return;
+    snap();
+    const from = mode().name;
+    const m = {id:uid(), name, items:JSON.parse(JSON.stringify(items()))};
+    S.modes.push(m); S.cur = m.id; sel.clear(); save(); renderAll();
+    toast(`先複製「${from}」的排法，直接拖來改`);
+    return;
+  }
+  if (id !== S.cur) { S.cur = id; sel.clear(); drawMode = false; save(); renderAll(); return; }
+  const m = mode();
+  const opts = [
+    {icon:'text', label:'改名字', fn:async () => { const n = await ask('改名字', m.name); if (n) { snap(); m.name = n; save(); renderAll(); } }},
+    {icon:'dup', label:'複製一份來改', fn:() => { snap(); const c = {id:uid(), name:m.name + '（複製）', items:JSON.parse(JSON.stringify(m.items))}; S.modes.splice(S.modes.indexOf(m) + 1, 0, c); S.cur = c.id; save(); renderAll(); }},
+  ];
+  if (m.builtin) opts.push({icon:'rot', label:'恢復成一開始的排法', fn:async () => {
+    if (!await confirmBox(`把「${m.name}」恢復成一開始的排法？`, '這個模式你自己排的會被蓋掉（可以按復原救回來）。', '恢復')) return;
+    snap(); m.items = defaultItems(m.id); sel.clear(); save(); renderAll(); }});
+  if (S.modes.length > 1) opts.push({hr:1}, {icon:'del', label:'刪除這個模式', danger:1, fn:async () => {
+    if (!await confirmBox(`刪除「${m.name}」？`, '這個模式的排法會不見（可以按復原救回來）。', '刪除', 1)) return;
+    snap(); S.modes = S.modes.filter(x => x !== m); S.cur = S.modes[0].id; sel.clear(); save(); renderAll(); }});
+  menu(b, opts);
+});
+
+/* =========================================================
+   更多選單、匯出圖片、備份
+   ========================================================= */
+$('#bMore').addEventListener('click', e => {
+  menu(e.currentTarget, [
+    {icon:'front', label:roomEdit ? '結束改場地' : '改場地（柱子、吧台、TV…）', fn:toggleRoom},
+    {hr:1},
+    {icon:'out', label:'存成圖片', fn:exportPNG},
+    {icon:'store', label:'下載備份檔', fn:exportJSON},
+    {icon:'dup', label:'用備份檔還原', fn:() => $('#fileIn').click()},
+    {hr:1},
+    {icon:'del', label:'全部重來', danger:1, fn:async () => {
+      if (!await confirmBox('全部重來？', '所有模式和場地都會回到一開始的樣子（可以按復原救回來）。', '全部重來', 1)) return;
+      snap(); S = defaults(); sel.clear(); roomEdit = false; save(); renderAll(); }},
+  ], true);
+});
+$('#bShare').addEventListener('click', exportPNG);
+function toggleRoom() { roomEdit = !roomEdit; drawMode = false; sel.clear(); renderAll(); if (roomEdit) toast('固定的東西改了，所有模式都會一起改'); }
+$('#bRoomDone').addEventListener('click', toggleRoom);
+$('#bDrawX').addEventListener('click', () => { drawMode = false; renderAll(); });
+$('#bUndo').addEventListener('click', undo);
+$('#bRedo').addEventListener('click', redo);
+$('#zIn').addEventListener('click', () => zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2));
+$('#zOut').addEventListener('click', () => zoomAt(0.8, stage.clientWidth / 2, stage.clientHeight / 2));
+$('#zFit').addEventListener('click', fit);
+
+function stamp() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'});
+  download(blob, `LIFE場地排位備份-${stamp()}.json`);
+}
+$('#fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d.modes || !d.fixtures) throw 0;
+    snap(); S = d; sel.clear(); save(); renderAll(); toast('已經用備份檔還原');
+  } catch (err) { toast('這個檔案看不懂，確定是備份檔嗎？'); }
+});
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function fontCSS(text) {
+  try {
+    const css = await (await fetch('https://fonts.googleapis.com/css2?family=Iansui&text=' + encodeURIComponent(text))).text();
+    const url = (css.match(/url\((https:[^)]+)\)/) || [])[1]; if (!url) return '';
+    const buf = await (await fetch(url)).arrayBuffer();
+    let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+    return `@font-face{font-family:Iansui;src:url(data:font/woff2;base64,${btoa(bin)}) format("woff2")}`;
+  } catch (e) { return ''; }
+}
+async function exportPNG() {
+  toast('正在做圖片…');
+  const m = mode(), its = items().filter(o => !isStored(o));
+  const seats = its.filter(o => o.t === 'chair' || o.t === 'stool').length;
+  const title = `${m.name}`, sub = `${seats} 個座位 · ${stamp()}`;
+  const B = {x:-30, y:-120 - BUMP.d, w:ROOM.w + 60, h:ROOM.h + 210 + BUMP.d};
+  const body = baseSVG(false) +
+    S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') +
+    ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'text'].map(layerType =>
+      its.filter(o => layerType === 'x' ? !LAYER[o.t] : o.t === layerType).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
+    `<text class="hand" x="0" y="${-62 - BUMP.d}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
+    `<text x="0" y="${-22 - BUMP.d}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
+  const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
+  const font = await fontCSS(chars);
+  const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
+    <style>${font}.hand{font-family:Iansui,"Kaiti TC",cursive}</style>${svg.querySelector('defs').outerHTML}
+    <rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="#F6F4EE"/>${body}</svg>`;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
+  try { await img.decode(); } catch (e) { toast('圖片做失敗了，再試一次'); return; }
+  await new Promise(r => setTimeout(r, 150));
+  const cv = document.createElement('canvas'); cv.width = B.w * 2; cv.height = B.h * 2;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
+  await new Promise(r => setTimeout(r, 60)); g.drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const name = `場地-${m.name}-${stamp()}.png`;
+  const file = new File([blob], name, {type:'image/png'});
+  if (navigator.canShare && navigator.canShare({files:[file]}) && /iPhone|iPad|Android|Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? 'Mobile' : ''))) {
+    try { await navigator.share({files:[file], title:name}); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  download(blob, name); toast('圖片已下載');
+}
+
+/* =========================================================
+   小工具：選單、對話框、提示
+   ========================================================= */
+let popEl = null;
+function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+function menu(anchor, opts, alignRight) {
+  closePop();
+  const el = document.createElement('div'); el.className = 'pop';
+  el.innerHTML = opts.map((o, i) => o.hr ? '<hr>' : `<button data-i="${i}"${o.danger ? ' class="danger"' : ''}>${icon(o.icon)}${esc(o.label)}</button>`).join('');
+  document.body.appendChild(el); popEl = el;
+  const r = anchor.getBoundingClientRect();
+  const x = alignRight ? r.right - el.offsetWidth : r.left;
+  el.style.left = clamp(x, 8, innerWidth - el.offsetWidth - 8) + 'px'; el.style.top = (r.bottom + 6) + 'px';
+  el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; closePop(); opts[+b.dataset.i].fn(); });
+  setTimeout(() => document.addEventListener('pointerdown', function h(ev) { if (popEl && !popEl.contains(ev.target)) { closePop(); } document.removeEventListener('pointerdown', h, true); }, true));
+}
+function dialog(html, onOk) {
+  return new Promise(res => {
+    const s = document.createElement('div'); s.className = 'scrim'; s.innerHTML = `<div class="dlg">${html}</div>`;
+    document.body.appendChild(s);
+    const done = v => { s.remove(); res(v); };
+    s.addEventListener('pointerdown', e => { if (e.target === s) done(null); });
+    s.querySelector('[data-x]').onclick = () => done(null);
+    s.querySelector('[data-ok]').onclick = () => done(onOk(s));
+    const inp = s.querySelector('input');
+    if (inp) { setTimeout(() => { inp.focus(); inp.select(); }, 30); inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(onOk(s)); if (e.key === 'Escape') done(null); }); }
+  });
+}
+function ask(title, val = '', ph = '', ok = '好') {
+  return dialog(`<h3>${esc(title)}</h3><input size="1" value="${esc(val)}" placeholder="${esc(ph)}" maxlength="30"><div class="row"><button class="btn sec" data-x>取消</button><button class="btn pri" data-ok>${ok}</button></div>`,
+    s => s.querySelector('input').value.trim() || null);
+}
+function confirmBox(title, msg, ok, danger) {
+  return dialog(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="row"><button class="btn sec" data-x>取消</button><button class="btn ${danger ? 'del' : 'pri'}" data-ok>${esc(ok)}</button></div>`, () => true);
+}
+async function editText(o) {
+  if (!o) return;
+  if (!(o.t === 'text' || o.t === 'path' || o.k)) return;
+  const cur = o.t === 'text' ? o.text : o.label;
+  const v = await ask(o.t === 'path' ? '動線旁邊要寫什麼？' : '要寫什麼？', cur || '', o.t === 'path' ? '例如：拿食物動線' : '');
+  if (v === null && o.t !== 'path') return;
+  snap();
+  if (o.t === 'text') o.text = v; else o.label = v || '';
+  save(); renderAll();
+}
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200); }
+
+/* =========================================================
+   鍵盤
+   ========================================================= */
+let spaceDown = false;
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (e.key === 'Escape') { sel.clear(); drawMode = false; closePop(); renderAll(); return; }
+  if (!sel.size) return;
+  const btn = k => { const b = $(`#ctx [data-a="${k}"]`); if (b) b.click(); };
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); btn('del'); }
+  else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); btn('dup'); }
+  else if (e.key.toLowerCase() === 'r' && !mod) btn('rot');
+  else if (e.key.startsWith('Arrow')) {
+    e.preventDefault(); const st = e.shiftKey ? 25 : 5;
+    if (!e.repeat) snap();
+    selObjs().forEach(o => { if (e.key === 'ArrowLeft') o.x -= st; if (e.key === 'ArrowRight') o.x += st; if (e.key === 'ArrowUp') o.y -= st; if (e.key === 'ArrowDown') o.y += st; });
+    save(); renderAll();
+  }
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') spaceDown = false; });
+
+/* =========================================================
+   開始
+   ========================================================= */
+$('#layBase').innerHTML = baseSVG(true);
+new ResizeObserver(() => { if (!camTouched) fit(); else renderSel(); }).observe(stage);
+world.classList.add('live');
+renderAll(); fit();
+requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('live')));
+function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
+if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
+  const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
+    '大長桌講台主唱鍵盤鼓VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+  document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
+}
+</script>
+</body>
+</html>
