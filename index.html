@@ -231,6 +231,7 @@ const norm = a => ((Math.round(a) % 360) + 360) % 360;
 function defaultFixtures() {
   return shiftItems([
     {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:20},
+    {id:'f13', k:'dark', x:741, y:BUMP.d + 52, w:160, h:46, r:0, label:'黑桌', fs:22},   // 電視下面的小黑桌
     {id:'f12', k:'label', x:1660, y:-90, w:60, h:150, r:0, label:'小通道', fs:30, vert:1},
     {id:'f9', k:'label', x:80, y:300, w:130, h:50, r:0, label:'入口 →', fs:34},
     {id:'f5', k:'pillar', x:622, y:752, w:150, h:150, r:0, label:'柱子'},
@@ -309,7 +310,7 @@ function defaultItems(mode) {
     for (const y of [250, 335, 420]) [...L, ...R].forEach(x => chair(x, y, 0));
     [473, 421, 369, 317].forEach(x => chair(x, 530, 0));
     [771, 823, 875, 927].forEach(x => chair(x, 530, 0));
-    it.push(mk('v1', 'v', 640, 198), mk('v2', 'v', 840, 198));
+    it.push(mk('v1', 'v', 630, 215), mk('v2', 'v', 852, 215));
     it.push(mk('k1', 'kb', 980, 200, 30), mk('d1', 'drum', 1110, 215));
     it.push(mk('P1', 'photo', 160, 80), mk('b1', 'booth', 420, 70), mk('b2', 'booth', 1290, 80));
     it.push(mk('L1', 'long', 1430, 470));
@@ -373,7 +374,7 @@ if (!S || !S.modes || !S.modes.length) {
     }
   } catch (e) {}
 }
-if (!S.fixtures.some(f => f.id === 'f12')) S.fixtures.push(defaultFixtures().find(f => f.id === 'f12'));
+['f12', 'f13'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(defaultFixtures().find(f => f.id === id)); });
 S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
 let sel = new Set();
 let roomEdit = false, drawMode = false;
@@ -503,6 +504,7 @@ function fxSVG(f) {
   switch (f.k) {
     case 'zone': return `<rect ${R} fill="${C.blue}" fill-opacity=".045" stroke="${C.blue}" stroke-width="2.6"/>${label(lab, fs, C.blue)}`;
     case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, C.blue)}`;
+    case 'dark': return `<rect ${R} rx="4" fill="#2B2A27" stroke="${C.ink}" stroke-width="2"/>${label(lab, fs, '#fff')}`;
     case 'pillar': return `<rect ${R} rx="5" fill="#ECE8DE" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
     case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, C.ink2, f.vert)}`; }
     default: return `<rect ${R} rx="6" fill="#F4F2ED" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
@@ -1230,7 +1232,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '小組餐會場地圖入口→圓桌小通道大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
