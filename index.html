@@ -20,7 +20,10 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--blue,#2F6FD0);outline-offset:2px}
+html,body{overscroll-behavior:none}
+@media (prefers-reduced-motion:reduce){.item,.fx,#toast{transition:none!important}}
 .hand{font-family:Iansui,"Kaiti TC","BiauKai",cursive}
 #app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);width:100%;height:100vh;height:100dvh}
 
@@ -37,7 +40,7 @@ header{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-
 .tab .chev{display:inline-block;margin-left:4px;opacity:.45;font-weight:400;transform:translateY(-1px)}
 .tab.add{color:var(--ink3);font-size:15px}
 .tools{display:flex;gap:2px;flex:none;padding-bottom:4px}
-.tb{height:34px;padding:0 13px;margin:0 6px 3px 0;border-radius:17px;border:1px solid var(--rule);font-size:14px;color:var(--ink);white-space:nowrap;align-self:flex-end}
+.tb{height:40px;padding:0 15px;margin:0 6px 0 0;border-radius:20px;border:1px solid var(--rule);font-size:14px;color:var(--ink);white-space:nowrap;align-self:flex-end}
 .tb:hover{background:#0000000a}
 .tb.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .ib{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--ink)}
@@ -117,10 +120,14 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
   pointer-events:none;z-index:40;white-space:nowrap}
 #toast.on{opacity:1;transform:translateX(-50%)}
 @media (max-width:620px){
+  /* 手機：第一排名稱＋工具，第二排模式分頁，分頁不會被擠掉 */
+  header{flex-wrap:wrap;padding-left:12px;row-gap:0}
+  .brand{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:19px;padding-right:2px}
   .brand b{display:none}
-  .brand{display:none}
-  header{padding-left:4px}
-  .brand{font-size:18px;padding-right:2px}
+  .tools .ib{width:38px}
+  .tools{order:2;padding-bottom:0}
+  .tabs{order:3;flex-basis:100%;margin-left:-6px}
+  .tb{height:36px;padding:0 12px;font-size:13.5px}
   .tab{padding:10px 10px 12px;font-size:15px}
   #stats{font-size:12px}
 }
@@ -218,8 +225,8 @@ const norm = a => ((Math.round(a) % 360) + 360) % 360;
    ========================================================= */
 function defaultFixtures() {
   return shiftItems([
-    {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:16},
-    {id:'f9', k:'label', x:62, y:300, w:90, h:40, r:0, label:'入口 →', fs:26},
+    {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:20},
+    {id:'f9', k:'label', x:80, y:300, w:130, h:50, r:0, label:'入口 →', fs:34},
     {id:'f5', k:'pillar', x:622, y:752, w:150, h:150, r:0, label:'柱子'},
     {id:'f6', k:'box', x:396, y:1225, w:1112, h:95, r:0, label:'吧台'},
     {id:'f7', k:'box', x:1325, y:1397, w:115, h:90, r:0, label:'冰箱'},
@@ -356,6 +363,7 @@ if (!S || !S.modes || !S.modes.length) {
     }
   } catch (e) {}
 }
+S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
 let sel = new Set();
 let roomEdit = false, drawMode = false;
 const undoS = [], redoS = [];
@@ -486,7 +494,7 @@ function fxSVG(f) {
     case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, C.blue)}`;
     case 'pillar': return `<rect ${R} rx="5" fill="#ECE8DE" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
     case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, C.ink2, f.vert)}`; }
-    default: return `<rect ${R} rx="6" fill="#fff" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
+    default: return `<rect ${R} rx="6" fill="#F4F2ED" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
   }
 }
 function baseSVG(withStore) {
@@ -606,7 +614,8 @@ function fit() {
   const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - top - pad - 8) / (b.y1 - b.y0));
   cam.s = s;
   cam.tx = (W - (b.x1 - b.x0) * s) / 2 - b.x0 * s;
-  cam.ty = top + (H - top - pad - (b.y1 - b.y0) * s) / 2 - b.y0 * s;
+  const spare = H - top - pad - (b.y1 - b.y0) * s;
+  cam.ty = top + (W < 620 ? Math.min(spare, 24) : spare / 2) - b.y0 * s;   // 手機靠上，下面留給縮放按鈕
   camTouched = false; applyCam();
 }
 function zoomAt(f, sx, sy) {
@@ -1059,6 +1068,7 @@ $('#bShare').addEventListener('click', exportPNG);
 function toggleRoom() { roomEdit = !roomEdit; drawMode = false; sel.clear(); renderAll(); if (roomEdit) toast('固定的東西改了，所有模式都會一起改'); }
 $('#bRoomDone').addEventListener('click', toggleRoom);
 $('#bRoom').addEventListener('click', toggleRoom);
+document.querySelectorAll('button[title]').forEach(b => b.setAttribute('aria-label', b.title));
 $('#bDrawX').addEventListener('click', () => { drawMode = false; renderAll(); });
 $('#bUndo').addEventListener('click', undo);
 $('#bRedo').addEventListener('click', redo);
