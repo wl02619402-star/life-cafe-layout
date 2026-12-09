@@ -215,6 +215,7 @@ const T = {
   kb:{w:140,h:40,n:'鍵盤',rs:1},
   drum:{w:60,h:34,n:'木箱鼓',rs:1},
   laptop:{w:56,h:36,n:'筆電',rs:1},
+  spk:{w:44,h:36,n:'喇叭',rs:1},
   podium:{w:70,h:50,n:'講台',rs:1},
   booth:{w:56,h:36,n:'音控台',rs:1},
   photo:{w:232,h:130,n:'打卡牆',rs:1},
@@ -223,9 +224,9 @@ const T = {
 };
 const TABLES = ['table', 'long', 'high', 'round'];
 const SEAT = t => t === 'chair' || t === 'stool' || t === 'soft';
-const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, podium:9, booth:10, photo:11, round:3, dark:3.5};
+const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, spk:8.7, podium:9, booth:10, photo:11, round:3, dark:3.5};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
-const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', booth:'lEq', photo:'lEq'};
+const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', booth:'lEq', photo:'lEq'};
 
 const $ = s => document.querySelector(s);
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
@@ -550,8 +551,8 @@ function itemSVG(o) {
     case 'high': return `<circle r="${w / 2}" fill="${C.wood}" stroke="${C.woodS}" stroke-width="1.6"/><circle r="8" fill="none" stroke="${C.woodS}" stroke-opacity=".45" stroke-width="1.2"/>`;
     case 'stool': return `<circle r="${w / 2}" fill="${C.stool}" stroke="${C.stoolS}" stroke-width="1.5"/>`;
     case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
-    case 'kb': case 'drum': case 'laptop': case 'booth': {   // 給別人看的：方框＋看得懂的字
-      const txt = {kb:'KB', drum:'Drum', laptop:'筆電', booth:'音控台'}[o.t], n = txt.length, cjk = /[^\x00-\x7f]/.test(txt);
+    case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': {   // 給別人看的：方框＋看得懂的字
+      const txt = {kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台'}[o.t], n = txt.length, cjk = /[^\x00-\x7f]/.test(txt);
       const fs = clamp(Math.min(h * 0.62, w * (cjk ? 0.8 : 1.4) / n), 11, 28);
       return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>${label(txt, fs, C.ink)}`;
     }
@@ -1072,6 +1073,7 @@ function trayDefs() {
     {key:'kb', o:mk('', 'kb', 0, 0)},
     {key:'drum', o:mk('', 'drum', 0, 0)},
     {key:'laptop', o:mk('', 'laptop', 0, 0)},
+    {key:'spk', o:mk('', 'spk', 0, 0)},
     {key:'podium', o:mk('', 'podium', 0, 0)},
     {key:'booth', o:mk('', 'booth', 0, 0)},
     {key:'photo', o:mk('', 'photo', 0, 0, 0, {w:150, h:84})},
@@ -1297,7 +1299,7 @@ async function exportPNG() {
   const B = {x:-30, y:-NOOK.up - 40, w:ROOM.w + NOOK.len + 60, h:ROOM.h + NOOK.up + 130};
   const body = baseSVG(false) +
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') +
-    ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'laptop', 'text'].map(layerType =>
+    ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'laptop', 'spk', 'text'].map(layerType =>
       its.filter(o => layerType === 'x' ? !LAYER[o.t] : o.t === layerType).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
     `<text class="hand" x="0" y="${-NOOK.up + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="0" y="${-NOOK.up + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
@@ -1406,7 +1408,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆VKBDrum筆電喇叭音控台木箱鼓收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
