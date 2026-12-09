@@ -213,7 +213,8 @@ const T = {
   stool:{w:36,h:36,n:'高腳椅',seat:1},
   v:{w:46,h:46,n:'主唱'},
   kb:{w:140,h:32,n:'鍵盤'},
-  drum:{w:46,h:28,n:'鼓'},
+  drum:{w:36,h:36,n:'木箱鼓'},
+  laptop:{w:44,h:36,n:'筆電'},
   podium:{w:70,h:50,n:'講台',rs:1},
   booth:{w:110,h:84,n:'音控',rs:1},
   photo:{w:232,h:130,n:'打卡牆',rs:1},
@@ -222,9 +223,9 @@ const T = {
 };
 const TABLES = ['table', 'long', 'high', 'round'];
 const SEAT = t => t === 'chair' || t === 'stool' || t === 'soft';
-const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, podium:9, booth:10, photo:11, round:3, dark:3.5};
+const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, podium:9, booth:10, photo:11, round:3, dark:3.5};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
-const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', booth:'lEq', photo:'lEq'};
+const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', booth:'lEq', photo:'lEq'};
 
 const $ = s => document.querySelector(s);
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
@@ -545,9 +546,37 @@ function itemSVG(o) {
     case 'high': return `<circle r="${w / 2}" fill="${C.wood}" stroke="${C.woodS}" stroke-width="1.6"/><circle r="8" fill="none" stroke="${C.woodS}" stroke-opacity=".45" stroke-width="1.2"/>`;
     case 'stool': return `<circle r="${w / 2}" fill="${C.stool}" stroke="${C.stoolS}" stroke-width="1.5"/>`;
     case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
-    case 'kb': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="${C.blue}" fill-opacity=".06" stroke="${C.blue}" stroke-width="2.2"/>${label('KB', 22, C.blue)}`;
-    case 'drum': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="2" fill="${C.blue}" fill-opacity=".06" stroke="${C.blue}" stroke-width="2.2"/>${label('D', 20, C.blue)}`;
-    case 'booth': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label('音控', clamp(Math.min(h * 0.4, w * 0.36), 14, 30), C.blue)}`;
+    case 'kb': {   // 鋼琴琴鍵
+      const n = Math.max(7, Math.round(w / 10)), kw = w / n, x0 = -w / 2, y0 = -h / 2;
+      let g = '';
+      for (let i = 1; i < n; i++) g += `M${(x0 + i * kw).toFixed(1)},${y0}V${h / 2}`;
+      let blk = '';
+      for (let i = 0; i < n - 1; i++) if ([0, 1, 3, 4, 5].includes(i % 7)) blk += `<rect x="${(x0 + (i + 1) * kw - kw * 0.3).toFixed(1)}" y="${y0}" width="${(kw * 0.6).toFixed(1)}" height="${(h * 0.58).toFixed(1)}" fill="${C.blue}"/>`;
+      return `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="2" fill="#fff" stroke="${C.blue}" stroke-width="2"/><path d="${g}" stroke="${C.blue}" stroke-width="1" stroke-opacity=".7"/>${blk}<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="2" fill="none" stroke="${C.blue}" stroke-width="2"/>`;
+    }
+    case 'drum': {   // 木箱鼓：方箱＋前面的出音孔
+      const r = Math.min(w, h) * 0.2;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>` +
+        `<rect x="${-w / 2 + 5}" y="${-h / 2 + 5}" width="${w - 10}" height="${h - 10}" rx="2" fill="none" stroke="${C.blue}" stroke-width="1.1" stroke-opacity=".55"/>` +
+        `<circle r="${r.toFixed(1)}" fill="${C.blue}" fill-opacity=".85"/>`;
+    }
+    case 'laptop': {   // 筆電：螢幕＋鍵盤底座
+      const sw = w * 0.74, sh = h * 0.5, top = -h / 2;
+      return `<rect x="${-sw / 2}" y="${top}" width="${sw}" height="${sh}" rx="3" fill="${C.blue}" fill-opacity=".1" stroke="${C.blue}" stroke-width="2"/>` +
+        `<path d="M${-sw / 2},${top + sh + 3}H${sw / 2}L${w / 2},${h / 2}H${-w / 2}Z" fill="#fff" stroke="${C.blue}" stroke-width="2" stroke-linejoin="round"/>` +
+        `<path d="M${-sw * 0.36},${top + sh + 10}H${sw * 0.36}M${-sw * 0.42},${top + sh + 15}H${sw * 0.42}" stroke="${C.blue}" stroke-width="1.2" stroke-opacity=".6"/>`;
+    }
+    case 'booth': {   // 音控：虛線區＋控台（旋鈕和推桿）
+      const cw = Math.min(w - 18, 96), ch = Math.min(h - 34, 52), cy = -h / 2 + 8 + ch / 2, n = Math.max(3, Math.min(8, Math.floor(cw / 12)));
+      let g = '';
+      for (let i = 0; i < n; i++) {
+        const x = (-cw / 2 + (i + 0.5) * cw / n).toFixed(1), fy = cy + ch * (0.05 + 0.22 * ((i * 37) % 5) / 4);
+        g += `<circle cx="${x}" cy="${(cy - ch * 0.3).toFixed(1)}" r="2.6" fill="${C.blue}"/><path d="M${x},${(cy - ch * 0.08).toFixed(1)}V${(cy + ch * 0.4).toFixed(1)}" stroke="${C.blue}" stroke-width="1" stroke-opacity=".6"/><rect x="${(+x - 3.5).toFixed(1)}" y="${(fy - 2.5).toFixed(1)}" width="7" height="5" rx="1" fill="${C.blue}"/>`;
+      }
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>` +
+        `<rect x="${-cw / 2}" y="${cy - ch / 2}" width="${cw}" height="${ch}" rx="4" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="1.8"/>${g}` +
+        `<g transform="translate(0,${(h / 2 - 13).toFixed(1)})">${label('音控', 15, C.blue)}</g>`;
+    }
     case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.ink2)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
     case 'text': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>${label(o.text, o.fs || 28, C.ink)}`;
@@ -1064,6 +1093,7 @@ function trayDefs() {
     {key:'v', o:mk('', 'v', 0, 0)},
     {key:'kb', o:mk('', 'kb', 0, 0)},
     {key:'drum', o:mk('', 'drum', 0, 0)},
+    {key:'laptop', o:mk('', 'laptop', 0, 0)},
     {key:'podium', o:mk('', 'podium', 0, 0)},
     {key:'booth', o:mk('', 'booth', 0, 0)},
     {key:'photo', o:mk('', 'photo', 0, 0, 0, {w:150, h:84})},
@@ -1289,7 +1319,7 @@ async function exportPNG() {
   const B = {x:-30, y:-NOOK.up - 40, w:ROOM.w + NOOK.len + 60, h:ROOM.h + NOOK.up + 130};
   const body = baseSVG(false) +
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') +
-    ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'text'].map(layerType =>
+    ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'laptop', 'text'].map(layerType =>
       its.filter(o => layerType === 'x' ? !LAYER[o.t] : o.t === layerType).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
     `<text class="hand" x="0" y="${-NOOK.up + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="0" y="${-NOOK.up + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
