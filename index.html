@@ -203,7 +203,7 @@ const T = {
   chair:{w:44,h:44,n:'椅子',seat:1},
   table:{w:110,h:60,n:'方桌',rs:1,chairs:1},
   long:{w:95,h:240,n:'大長桌',rs:1,chairs:1},
-  high:{w:62,h:62,n:'高腳桌'},
+  high:{w:62,h:62,n:'高腳桌',chairs:1},
   round:{w:90,h:90,n:'圓桌',rs:1,chairs:1},
   stool:{w:36,h:36,n:'高腳椅',seat:1},
   v:{w:46,h:46,n:'主唱'},
@@ -889,6 +889,7 @@ function packStorage(list) {
   }
 }
 function autoChairs(t) {
+  if (t.t === 'round' || t.t === 'high') return autoStools(t);
   const {w, h} = size(t), along = w >= h, L = along ? w : h, Ds = along ? h : w;
   const n = Math.max(1, Math.floor((L + 4) / 54));
   const spots = [];
@@ -910,6 +911,22 @@ function autoChairs(t) {
   packStorage(its);
   if (!took && !made) toast('這張桌子已經有椅子了');
   else toast(took && made ? `從收納區拿了 ${took} 張，另外新增 ${made} 張` : took ? `從收納區拿了 ${took} 張椅子` : `新增了 ${made} 張椅子（收納區沒椅子了）`);
+}
+function autoStools(t) {   // 圓桌、高腳桌：一圈高腳椅
+  const d = Math.min(size(t).w, size(t).h), rad = d / 2 + 22, n = clamp(Math.round(d / 18), 4, 8);   // 90 公分圓桌配 5 張
+  const its = items(), seatsIn = its.filter(o => (o.t === 'stool' || o.t === 'chair') && !isStored(o));
+  const free = its.filter(o => o.t === 'stool' && isStored(o));
+  let took = 0, made = 0;
+  for (let k = 0; k < n; k++) {
+    const a = (-90 + k * 360 / n) * Math.PI / 180, x = Math.round(t.x + rad * Math.cos(a)), y = Math.round(t.y + rad * Math.sin(a));
+    if (seatsIn.some(c => Math.hypot(c.x - x, c.y - y) < 24)) continue;
+    let c = free.shift();
+    if (c) took++; else { c = mk(uid(), 'stool', 0, 0); its.push(c); made++; }
+    c.x = x; c.y = y; c.r = 0; seatsIn.push(c);
+  }
+  packStorage(its);
+  if (!took && !made) toast('這張桌子已經有椅子了');
+  else toast(took && made ? `從收納區拿了 ${took} 張高腳椅，另外新增 ${made} 張` : took ? `從收納區拿了 ${took} 張高腳椅` : `新增了 ${made} 張高腳椅`);
 }
 function findFree(o, skip = new Set()) {   // 從畫面中間往外找一個沒東西的空位
   const [cx, cy] = viewCenterInRoom(), {w, h} = size(o);
