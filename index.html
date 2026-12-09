@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>LIFE 場地排位</title>
+<title>小組餐會場地圖</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="場地排位">
+<meta name="apple-mobile-web-app-title" content="小組餐會場地圖">
 <meta name="theme-color" content="#F6F4EE">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,6 +37,9 @@ header{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-
 .tab .chev{display:inline-block;margin-left:4px;opacity:.45;font-weight:400;transform:translateY(-1px)}
 .tab.add{color:var(--ink3);font-size:15px}
 .tools{display:flex;gap:2px;flex:none;padding-bottom:4px}
+.tb{height:34px;padding:0 13px;margin:0 6px 3px 0;border-radius:17px;border:1px solid var(--rule);font-size:14px;color:var(--ink);white-space:nowrap;align-self:flex-end}
+.tb:hover{background:#0000000a}
+.tb.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .ib{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--ink)}
 .ib:hover{background:#0000000a}
 .ib:disabled{color:var(--ink3);cursor:default;background:none}
@@ -125,9 +128,10 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
 <body>
 <div id="app">
   <header>
-    <div class="brand">LIFE<b>場地排位</b></div>
+    <div class="brand">小組餐會<b>場地圖</b></div>
     <nav class="tabs" id="tabs"></nav>
     <div class="tools">
+      <button class="tb" id="bRoom" title="拖曳冰箱、櫃子、吧台、柱子等固定的東西">改場地</button>
       <button class="ib" id="bUndo" title="復原"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
       <button class="ib" id="bRedo" title="重做"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       <button class="ib" id="bShare" title="存成圖片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
@@ -152,7 +156,7 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
     </svg>
     <div id="stats"></div>
     <div id="ctx" class="hidden"></div>
-    <div id="bnRoom" class="banner hidden"><span>正在改場地：拖曳柱子、吧台、TV 等固定的東西</span><button id="bRoomDone">完成</button></div>
+    <div id="bnRoom" class="banner hidden"><span>正在改場地：拖曳冰箱、冰櫃、櫃子、吧台、柱子，拉角落可以改大小</span><button id="bRoomDone">完成</button></div>
     <div id="bnDraw" class="banner red hidden"><span>用手指在場地上畫出動線，放開就完成</span><button id="bDrawX">取消</button></div>
     <div class="zoom">
       <button class="ib" id="zIn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>
@@ -170,14 +174,14 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
 /* =========================================================
    基本設定（單位：公分；座標是東西的中心點）
    ========================================================= */
-const KEY = 'life-layout-v6';
-const ROOM = {x:0, y:0, w:1485, h:972};            // 約 15 × 10 公尺（照白板手繪比例）
-const STORE = {x:1580, y:0, w:560, h:972};       // 右邊的收納區
+const KEY = 'life-layout-v7';
+const ROOM = {x:0, y:0, w:1485, h:1485};           // 約 15 × 15 公尺的正方形
+const STORE = {x:1580, y:0, w:560, h:1485};       // 右邊的收納區
 const ROOMX = 1530;                              // x 超過這條線＝收在收納區
 const BUMP = {x0:608, x1:875, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
-const DOOR = {y0:165, y1:320};                 // 左牆入口
+const DOOR = {y0:205, y1:395};                 // 左牆入口
 // 從入口下緣繞一圈回到入口上緣，中間留缺口
-const WALL = [[0,DOOR.y1],[0,972],[1485,972],[1485,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
+const WALL = [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],[ROOM.w,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
 const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
   wood:'#D3AC7C', woodS:'#7A5638', walnut:'#A8754A', chair:'#C49565', chairB:'#7F5434',
   stool:'#A6AE89', stoolS:'#5F6648'};
@@ -215,13 +219,35 @@ const norm = a => ((Math.round(a) % 360) + 360) % 360;
 function defaultFixtures() {
   return [
     {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:16},
-    {id:'f9', k:'label', x:62, y:242, w:90, h:40, r:0, label:'入口 →', fs:26},
-    {id:'f5', k:'pillar', x:622, y:521, w:150, h:150, r:0, label:'柱子'},
-    {id:'f6', k:'box', x:476, y:812, w:952, h:95, r:0, label:'吧台'},
-    {id:'f7', k:'box', x:1325, y:918, w:115, h:90, r:0, label:'冰箱'},
-    {id:'f10', k:'box', x:1390, y:655, w:180, h:78, r:0, label:'櫃子'},
-    {id:'f11', k:'box', x:1395, y:744, w:170, h:86, r:0, label:'冰櫃'},
+    {id:'f9', k:'label', x:62, y:300, w:90, h:40, r:0, label:'入口 →', fs:26},
+    {id:'f5', k:'pillar', x:622, y:752, w:150, h:150, r:0, label:'柱子'},
+    {id:'f6', k:'box', x:476, y:1225, w:952, h:95, r:0, label:'吧台'},
+    {id:'f7', k:'box', x:1325, y:1397, w:115, h:90, r:0, label:'冰箱'},
+    {id:'f10', k:'box', x:1390, y:1026, w:180, h:78, r:0, label:'櫃子'},
+    {id:'f11', k:'box', x:1395, y:1115, w:170, h:86, r:0, label:'冰櫃'},
   ];
+}
+// 舊版場地深 972、現在 1485：電視牆那排（y ≤ 150）不動，其他往下等比例拉開
+const OLD_H = 972, Y = v => v <= 150 ? v : Math.round(150 + (v - 150) * (ROOM.h - 150) / (OLD_H - 150));
+function stretchItems(list) {   // 桌子拉開時，旁邊的椅子跟著桌子一起移，不會被拉散
+  const inRoom = o => o.x <= ROOMX;
+  const anchors = list.filter(o => inRoom(o) && ['table', 'long', 'high'].includes(o.t)).map(o => ({o, dy:Y(o.y) - o.y}));
+  const near = c => anchors.find(({o}) => {
+    const w = o.w || T[o.t].w, h = o.h || T[o.t].h || w, a = -(o.r || 0) * Math.PI / 180;
+    const dx = c.x - o.x, dy = c.y - o.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    return o.t === 'high' ? Math.hypot(lx, ly) <= w / 2 + 36 : Math.abs(lx) <= w / 2 + 26 && Math.abs(ly) <= h / 2 + 34;
+  });
+  const moves = list.map(o => {
+    if (!inRoom(o)) return 0;
+    if (o.t === 'chair' || o.t === 'stool') { const a = near(o); if (a) return a.dy; }
+    return null;
+  });
+  list.forEach((o, i) => {
+    if (!inRoom(o)) return;
+    if (o.t === 'path') { o.pts = o.pts.map(([x, y]) => [x, Y(y)]); return; }
+    o.y = typeof moves[i] === 'number' ? o.y + moves[i] : Y(o.y);
+  });
+  return list;
 }
 const mk = (id, t, x, y, r = 0, o = {}) => Object.assign({id, t, x, y, r}, o);
 const STORED = STORE.x + 1;
@@ -282,6 +308,8 @@ function defaultItems(mode) {
     high('H1', S1, 1150, 650); high('H2', S2, null);
     store('v1', 'v2');
   }
+  if (mode !== 'meet') stretchItems(it);
+  if (mode === 'orig') it.find(o => o.id === 't13').y = 945;   // 櫃子上面
   // 這個模式沒用到的，放收納區
   for (let i = 1; i <= N_TABLE; i++) if (!tables.has('t' + i)) it.push(mk('t' + i, 'table', STORED, 0, (i === 13 || i === 3) ? {w:70, h:70} : {}));
   for (let i = 1; i <= N_CHAIR; i++) if (!used.has('c' + i)) it.push(mk('c' + i, 'chair', STORED, 0));
@@ -303,7 +331,14 @@ function defaults() {
    ========================================================= */
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-if (!S || !S.modes || !S.modes.length) S = defaults();
+if (!S || !S.modes || !S.modes.length) {
+  S = defaults();
+  // 舊版（長方形場地）存過的排法：搬過來並往下拉開，固定的東西用新的位置
+  try {
+    const old = JSON.parse(localStorage.getItem('life-layout-v6'));
+    if (old && old.modes && old.modes.length) { old.modes.forEach(m => stretchItems(m.items)); old.fixtures = S.fixtures; S = old; }
+  } catch (e) {}
+}
 let sel = new Set();
 let roomEdit = false, drawMode = false;
 const undoS = [], redoS = [];
@@ -534,7 +569,7 @@ function renderTabs() {
 }
 function renderAll() {
   stage.classList.toggle('room', roomEdit);
-  $('#bnRoom').classList.toggle('hidden', !roomEdit);
+  $('#bnRoom').classList.toggle('hidden', !roomEdit); $('#bRoom').classList.toggle('on', roomEdit); $('#bRoom').textContent = roomEdit ? '改好了' : '改場地';
   $('#bnDraw').classList.toggle('hidden', !drawMode);
   svg.classList.toggle('drawing', drawMode);
   renderFx(); renderItems(); renderSel(); renderStats(); renderTabs(); renderTray(); syncUndo();
@@ -1003,6 +1038,7 @@ $('#bMore').addEventListener('click', e => {
 $('#bShare').addEventListener('click', exportPNG);
 function toggleRoom() { roomEdit = !roomEdit; drawMode = false; sel.clear(); renderAll(); if (roomEdit) toast('固定的東西改了，所有模式都會一起改'); }
 $('#bRoomDone').addEventListener('click', toggleRoom);
+$('#bRoom').addEventListener('click', toggleRoom);
 $('#bDrawX').addEventListener('click', () => { drawMode = false; renderAll(); });
 $('#bUndo').addEventListener('click', undo);
 $('#bRedo').addEventListener('click', redo);
@@ -1013,7 +1049,7 @@ $('#zFit').addEventListener('click', fit);
 function stamp() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function exportJSON() {
   const blob = new Blob([JSON.stringify(S, null, 1)], {type:'application/json'});
-  download(blob, `LIFE場地排位備份-${stamp()}.json`);
+  download(blob, `小組餐會場地圖備份-${stamp()}.json`);
 }
 $('#fileIn').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1153,7 +1189,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '入口→大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '小組餐會場地圖入口→大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
