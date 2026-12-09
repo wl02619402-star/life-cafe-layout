@@ -178,15 +178,20 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
 /* =========================================================
    基本設定（單位：公分；座標是東西的中心點）
    ========================================================= */
-const KEY = 'life-layout-v8';
+const KEY = 'life-layout-v9';
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
 const ROOM = {x:0, y:0, w:1485 + DX, h:1485};      // 約 16.5 × 15 公尺
-const STORE = {x:1580 + DX, y:0, w:560, h:1485}; // 右邊的收納區
-const ROOMX = 1530 + DX;                         // x 超過這條線＝收在收納區
+// 右上角的 L 型小通道：從右牆最上面直走進去，再左轉往上（尺寸是估的）
+const NOOK = {o0:30, o1:180, len:250, w:150, up:270};
+const NX = 250;                                  // 第 9 版收納區往右讓出小通道的位置
+const STORE = {x:1580 + DX + NX, y:0, w:560, h:1485}; // 右邊的收納區
+const ROOMX = 1530 + DX + NX;                    // x 超過這條線＝收在收納區
 const BUMP = {x0:608 + DX, x1:875 + DX, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
 const DOOR = {y0:205, y1:395};                 // 左牆入口
 // 從入口下緣繞一圈回到入口上緣，中間留缺口
-const WALL = [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],[ROOM.w,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
+const WALL = [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],
+  [ROOM.w,NOOK.o1],[ROOM.w + NOOK.len,NOOK.o1],[ROOM.w + NOOK.len,-NOOK.up],[ROOM.w + NOOK.len - NOOK.w,-NOOK.up],[ROOM.w + NOOK.len - NOOK.w,NOOK.o0],[ROOM.w,NOOK.o0],
+  [ROOM.w,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
 const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
   wood:'#D3AC7C', woodS:'#7A5638', walnut:'#A8754A', chair:'#C49565', chairB:'#7F5434',
   stool:'#A6AE89', stoolS:'#5F6648'};
@@ -226,6 +231,7 @@ const norm = a => ((Math.round(a) % 360) + 360) % 360;
 function defaultFixtures() {
   return shiftItems([
     {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:20},
+    {id:'f12', k:'label', x:1660, y:-90, w:60, h:150, r:0, label:'小通道', fs:30, vert:1},
     {id:'f9', k:'label', x:80, y:300, w:130, h:50, r:0, label:'入口 →', fs:34},
     {id:'f5', k:'pillar', x:622, y:752, w:150, h:150, r:0, label:'柱子'},
     {id:'f6', k:'box', x:396, y:1225, w:1112, h:95, r:0, label:'吧台'},
@@ -348,14 +354,18 @@ if (!S || !S.modes || !S.modes.length) {
   S = defaults();
   // 舊版存過的排法搬過來：v6 先往下拉開，再往右移出左邊加寬的位置
   try {
+    const v8 = JSON.parse(localStorage.getItem('life-layout-v8'));
     const v7 = JSON.parse(localStorage.getItem('life-layout-v7')), v6 = JSON.parse(localStorage.getItem('life-layout-v6'));
     const old = (v7 && v7.modes && v7.modes.length) ? v7 : (v6 && v6.modes && v6.modes.length) ? v6 : null;
-    if (old) {
+    if (v8 && v8.modes && v8.modes.length) {   // v8 → v9：只有收納區往右讓位
+      v8.modes.forEach(m => { m.items.forEach(o => { if (!o.k && o.t !== 'path' && o.x > 1530 + DX) o.x += NX; }); packStorage(m.items); });
+      S = v8;
+    } else if (old) {
       if (old === v6) { old.modes.forEach(m => stretchItems(m.items, 1530)); old.fixtures = defaultFixtures(); }
       else shiftItems(old.fixtures, 1e9);
       old.modes.forEach(m => {
         const stored = m.items.filter(o => !o.k && o.t !== 'path' && o.x > 1530);
-        shiftItems(m.items, 1530); stored.forEach(o => o.x += DX);
+        shiftItems(m.items, 1530); stored.forEach(o => o.x += DX + NX);
         if (!m.items.some(o => o.id === 'R1')) m.items.push(mk('R1', 'round', m.id === 'orig' ? 95 : STORED, m.id === 'orig' ? 80 : 0));
         packStorage(m.items);
       });
@@ -363,6 +373,7 @@ if (!S || !S.modes || !S.modes.length) {
     }
   } catch (e) {}
 }
+if (!S.fixtures.some(f => f.id === 'f12')) S.fixtures.push(defaultFixtures().find(f => f.id === 'f12'));
 S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
 let sel = new Set();
 let roomEdit = false, drawMode = false;
@@ -609,7 +620,7 @@ function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixe
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const narrow = W / H < 1.25;
-  const b = narrow ? {x0:-20, y0:-30, x1:ROOM.w + 16, y1:ROOM.h + 70} : {x0:-20, y0:-50, x1:STORE.x + STORE.w + 20, y1:ROOM.h + 70};
+  const b = narrow ? {x0:-20, y0:-NOOK.up - 30, x1:ROOM.w + NOOK.len + 16, y1:ROOM.h + 70} : {x0:-20, y0:-NOOK.up - 40, x1:STORE.x + STORE.w + 20, y1:ROOM.h + 70};
   const pad = 14, top = 54;
   const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - top - pad - 8) / (b.y1 - b.y0));
   cam.s = s;
@@ -1107,13 +1118,13 @@ async function exportPNG() {
   const m = mode(), its = items().filter(o => !isStored(o));
   const seats = its.filter(o => o.t === 'chair' || o.t === 'stool').length;
   const title = `${m.name}`, sub = `${seats} 個座位 · ${stamp()}`;
-  const B = {x:-30, y:-120, w:ROOM.w + 60, h:ROOM.h + 210};
+  const B = {x:-30, y:-NOOK.up - 40, w:ROOM.w + NOOK.len + 60, h:ROOM.h + NOOK.up + 130};
   const body = baseSVG(false) +
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') +
     ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'text'].map(layerType =>
       its.filter(o => layerType === 'x' ? !LAYER[o.t] : o.t === layerType).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
-    `<text class="hand" x="0" y="-62" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
-    `<text x="0" y="-22" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
+    `<text class="hand" x="0" y="${-NOOK.up + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
+    `<text x="0" y="${-NOOK.up + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
@@ -1219,7 +1230,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '小組餐會場地圖入口→圓桌大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '小組餐會場地圖入口→圓桌小通道大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
