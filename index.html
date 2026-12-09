@@ -170,12 +170,14 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
 /* =========================================================
    基本設定（單位：公分；座標是東西的中心點）
    ========================================================= */
-const KEY = 'life-layout-v5';
+const KEY = 'life-layout-v6';
 const ROOM = {x:0, y:0, w:1485, h:972};            // 約 15 × 10 公尺（照白板手繪比例）
 const STORE = {x:1580, y:0, w:560, h:972};       // 右邊的收納區
 const ROOMX = 1530;                              // x 超過這條線＝收在收納區
-const BUMP = {x0:615, x1:785, d:90};           // 電視牆往場地裡凸出來的那一塊
-const WALL = [[0,0],[BUMP.x0,0],[BUMP.x0,BUMP.d],[BUMP.x1,BUMP.d],[BUMP.x1,0],[1485,0],[1485,972],[0,972],[0,0]];
+const BUMP = {x0:608, x1:875, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
+const DOOR = {y0:165, y1:320};                 // 左牆入口
+// 從入口下緣繞一圈回到入口上緣，中間留缺口
+const WALL = [[0,DOOR.y1],[0,972],[1485,972],[1485,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
 const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
   wood:'#D3AC7C', woodS:'#7A5638', walnut:'#A8754A', chair:'#C49565', chairB:'#7F5434',
   stool:'#A6AE89', stoolS:'#5F6648'};
@@ -212,7 +214,8 @@ const norm = a => ((Math.round(a) % 360) + 360) % 360;
    ========================================================= */
 function defaultFixtures() {
   return [
-    {id:'f3', k:'box', x:700, y:104, w:150, h:22, r:0, label:'TV', fs:16},
+    {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:16},
+    {id:'f9', k:'label', x:62, y:242, w:90, h:40, r:0, label:'入口 →', fs:26},
     {id:'f5', k:'pillar', x:622, y:521, w:150, h:150, r:0, label:'柱子'},
     {id:'f6', k:'box', x:476, y:812, w:952, h:95, r:0, label:'吧台'},
     {id:'f7', k:'box', x:1325, y:918, w:115, h:90, r:0, label:'冰箱'},
@@ -243,7 +246,7 @@ function defaultItems(mode) {
 
   if (mode === 'orig') {
     // 電視牆兩側（左 3、右 2）
-    table('t1', 170, 85); table('t2', 373, 89); table('t3', 552, 94);
+    table('t1', 170, 85); table('t2', 373, 89); table('t3', 556, 82, false, {w:70, h:70}); chair(532, 139, 0); chair(580, 139, 0);
     table('t4', 945, 89); table('t5', 1287, 81);
     // 左牆 3 張
     table('t6', 60, 380); table('t7', 60, 530); table('t8', 60, 680);
@@ -263,8 +266,8 @@ function defaultItems(mode) {
     for (const y of [250, 335, 420]) [...L, ...R].forEach(x => chair(x, y, 0));
     [473, 421, 369, 317].forEach(x => chair(x, 530, 0));
     [771, 823, 875, 927].forEach(x => chair(x, 530, 0));
-    it.push(mk('v1', 'v', 620, 170), mk('v2', 'v', 780, 170));
-    it.push(mk('k1', 'kb', 930, 140, 30), mk('d1', 'drum', 1060, 160));
+    it.push(mk('v1', 'v', 640, 198), mk('v2', 'v', 840, 198));
+    it.push(mk('k1', 'kb', 980, 200, 30), mk('d1', 'drum', 1110, 215));
     it.push(mk('P1', 'photo', 160, 80), mk('b1', 'booth', 420, 70), mk('b2', 'booth', 1290, 80));
     it.push(mk('L1', 'long', 1430, 470));
     high('H1', S1, 230, 640); high('H2', S2, 1150, 650);
@@ -272,15 +275,15 @@ function defaultItems(mode) {
   if (mode === 'eat') {    // 第二張草圖：6 組桌椅＋吧台前 4 張放食物
     [[590,240],[810,240],[590,370],[810,370],[430,521],[830,521]].forEach(([x, y], i) => table('t' + (i + 1), x, y));
     [230, 400, 570, 740].forEach((x, i) => table('t' + (i + 7), x, 712, false));
-    it.push(mk('p1', 'path', 0, 0, 0, {pts:[[20,170],[190,175],[235,215],[250,560],[280,612],[335,640],[860,648]], label:'拿食物動線'}));
-    it.push(mk('k1', 'kb', 930, 140, 30), mk('d1', 'drum', 1060, 160));
+    it.push(mk('p1', 'path', 0, 0, 0, {pts:[[10,242],[190,242],[235,215],[250,560],[280,612],[335,640],[860,648]], label:'拿食物動線'}));
+    it.push(mk('k1', 'kb', 980, 200, 30), mk('d1', 'drum', 1110, 215));
     it.push(mk('P1', 'photo', 160, 80), mk('b1', 'booth', 420, 70), mk('b2', 'booth', 1290, 80));
     it.push(mk('L1', 'long', 1430, 470));
     high('H1', S1, 1150, 650); high('H2', S2, null);
     store('v1', 'v2');
   }
   // 這個模式沒用到的，放收納區
-  for (let i = 1; i <= N_TABLE; i++) if (!tables.has('t' + i)) it.push(mk('t' + i, 'table', STORED, 0, i === 13 ? {w:70, h:70} : {}));
+  for (let i = 1; i <= N_TABLE; i++) if (!tables.has('t' + i)) it.push(mk('t' + i, 'table', STORED, 0, (i === 13 || i === 3) ? {w:70, h:70} : {}));
   for (let i = 1; i <= N_CHAIR; i++) if (!used.has('c' + i)) it.push(mk('c' + i, 'chair', STORED, 0));
   packStorage(it);
   return it;
@@ -1150,7 +1153,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '入口→大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
