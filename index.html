@@ -546,36 +546,36 @@ function itemSVG(o) {
     case 'high': return `<circle r="${w / 2}" fill="${C.wood}" stroke="${C.woodS}" stroke-width="1.6"/><circle r="8" fill="none" stroke="${C.woodS}" stroke-opacity=".45" stroke-width="1.2"/>`;
     case 'stool': return `<circle r="${w / 2}" fill="${C.stool}" stroke="${C.stoolS}" stroke-width="1.5"/>`;
     case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
-    case 'kb': {   // 鋼琴琴鍵
-      const n = Math.max(7, Math.round(w / 10)), kw = w / n, x0 = -w / 2, y0 = -h / 2;
+    case 'kb': {   // 鋼琴：黑框、白鍵、黑鍵
+      const n = Math.max(7, Math.round(w / 10)), kw = (w - 4) / n, x0 = -w / 2 + 2, y0 = -h / 2 + 2, kh = h - 4;
       let g = '';
-      for (let i = 1; i < n; i++) g += `M${(x0 + i * kw).toFixed(1)},${y0}V${h / 2}`;
+      for (let i = 1; i < n; i++) g += `M${(x0 + i * kw).toFixed(1)},${y0}v${kh}`;
       let blk = '';
-      for (let i = 0; i < n - 1; i++) if ([0, 1, 3, 4, 5].includes(i % 7)) blk += `<rect x="${(x0 + (i + 1) * kw - kw * 0.3).toFixed(1)}" y="${y0}" width="${(kw * 0.6).toFixed(1)}" height="${(h * 0.58).toFixed(1)}" fill="${C.blue}"/>`;
-      return `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="2" fill="#fff" stroke="${C.blue}" stroke-width="2"/><path d="${g}" stroke="${C.blue}" stroke-width="1" stroke-opacity=".7"/>${blk}<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="2" fill="none" stroke="${C.blue}" stroke-width="2"/>`;
+      for (let i = 0; i < n - 1; i++) if ([0, 1, 3, 4, 5].includes(i % 7)) blk += `<rect x="${(x0 + (i + 1) * kw - kw * 0.3).toFixed(1)}" y="${y0}" width="${(kw * 0.6).toFixed(1)}" height="${(kh * 0.6).toFixed(1)}" rx="1" fill="#2B2A27"/>`;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="#2B2A27"/><rect x="${x0}" y="${y0}" width="${w - 4}" height="${kh}" fill="#FFFEFB"/><path d="${g}" stroke="#B8B2A6" stroke-width="1"/>${blk}`;
     }
-    case 'drum': {   // 木箱鼓：方箱＋前面的出音孔
+    case 'drum': {   // 木箱鼓：木頭方箱＋出音孔
       const r = Math.min(w, h) * 0.2;
-      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>` +
-        `<rect x="${-w / 2 + 5}" y="${-h / 2 + 5}" width="${w - 10}" height="${h - 10}" rx="2" fill="none" stroke="${C.blue}" stroke-width="1.1" stroke-opacity=".55"/>` +
-        `<circle r="${r.toFixed(1)}" fill="${C.blue}" fill-opacity=".85"/>`;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="${C.wood}" stroke="${C.woodS}" stroke-width="1.8"/>` +
+        `<rect x="${-w / 2 + 4}" y="${-h / 2 + 4}" width="${w - 8}" height="${h - 8}" rx="1.5" fill="none" stroke="${C.woodS}" stroke-width="1" stroke-opacity=".5"/>` +
+        `<circle r="${r.toFixed(1)}" fill="#4A3826"/>`;
     }
-    case 'laptop': {   // 筆電：螢幕＋鍵盤底座
+    case 'laptop': {   // 筆電：深色螢幕＋銀色鍵盤底座
       const sw = w * 0.74, sh = h * 0.5, top = -h / 2;
-      return `<rect x="${-sw / 2}" y="${top}" width="${sw}" height="${sh}" rx="3" fill="${C.blue}" fill-opacity=".1" stroke="${C.blue}" stroke-width="2"/>` +
-        `<path d="M${-sw / 2},${top + sh + 3}H${sw / 2}L${w / 2},${h / 2}H${-w / 2}Z" fill="#fff" stroke="${C.blue}" stroke-width="2" stroke-linejoin="round"/>` +
-        `<path d="M${-sw * 0.36},${top + sh + 10}H${sw * 0.36}M${-sw * 0.42},${top + sh + 15}H${sw * 0.42}" stroke="${C.blue}" stroke-width="1.2" stroke-opacity=".6"/>`;
+      return `<rect x="${-sw / 2}" y="${top}" width="${sw}" height="${sh}" rx="3" fill="#3A3835" stroke="#2B2A27" stroke-width="1.4"/><rect x="${-sw / 2 + 3}" y="${top + 3}" width="${sw - 6}" height="${sh - 6}" rx="1.5" fill="#56524C"/>` +
+        `<path d="M${-sw / 2},${top + sh + 3}H${sw / 2}L${w / 2},${h / 2}H${-w / 2}Z" fill="#DDD9D0" stroke="#8F897D" stroke-width="1.4" stroke-linejoin="round"/>` +
+        `<path d="M${-sw * 0.36},${top + sh + 9}H${sw * 0.36}M${-sw * 0.42},${top + sh + 14}H${sw * 0.42}" stroke="#8F897D" stroke-width="1.2"/>`;
     }
-    case 'booth': {   // 音控：虛線區＋控台（旋鈕和推桿）
-      const cw = Math.min(w - 18, 96), ch = Math.min(h - 34, 52), cy = -h / 2 + 8 + ch / 2, n = Math.max(3, Math.min(8, Math.floor(cw / 12)));
+    case 'booth': {   // 音控：一台控台（旋鈕＋推桿）
+      const pad = Math.min(w, h) * 0.1, iw = w - pad * 2, n = Math.max(3, Math.min(12, Math.floor(iw / 11)));
+      const ky = -h / 2 + pad + 4, t0 = ky + 9, t1 = h / 2 - pad - 16;
       let g = '';
       for (let i = 0; i < n; i++) {
-        const x = (-cw / 2 + (i + 0.5) * cw / n).toFixed(1), fy = cy + ch * (0.05 + 0.22 * ((i * 37) % 5) / 4);
-        g += `<circle cx="${x}" cy="${(cy - ch * 0.3).toFixed(1)}" r="2.6" fill="${C.blue}"/><path d="M${x},${(cy - ch * 0.08).toFixed(1)}V${(cy + ch * 0.4).toFixed(1)}" stroke="${C.blue}" stroke-width="1" stroke-opacity=".6"/><rect x="${(+x - 3.5).toFixed(1)}" y="${(fy - 2.5).toFixed(1)}" width="7" height="5" rx="1" fill="${C.blue}"/>`;
+        const x = (-iw / 2 + (i + 0.5) * iw / n).toFixed(1), fy = t0 + (t1 - t0) * (0.25 + 0.5 * ((i * 37) % 5) / 4);
+        g += `<circle cx="${x}" cy="${ky.toFixed(1)}" r="2.6" fill="#CFC9BB"/><path d="M${x},${t0.toFixed(1)}V${t1.toFixed(1)}" stroke="#77726A" stroke-width="1.2"/><rect x="${(+x - 3.5).toFixed(1)}" y="${(fy - 2.5).toFixed(1)}" width="7" height="5" rx="1" fill="#F4F2ED"/>`;
       }
-      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>` +
-        `<rect x="${-cw / 2}" y="${cy - ch / 2}" width="${cw}" height="${ch}" rx="4" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="1.8"/>${g}` +
-        `<g transform="translate(0,${(h / 2 - 13).toFixed(1)})">${label('音控', 15, C.blue)}</g>`;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="#3A3835" stroke="#22211F" stroke-width="1.6"/>${g}` +
+        `<g transform="translate(0,${(h / 2 - pad - 4).toFixed(1)})">${label('音控', clamp(h * 0.16, 11, 16), '#F4F2ED')}</g>`;
     }
     case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.ink2)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
