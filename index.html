@@ -170,12 +170,12 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 6px 
 /* =========================================================
    基本設定（單位：公分；座標是東西的中心點）
    ========================================================= */
-const KEY = 'life-layout-v3';
-const ROOM = {x:0, y:0, w:1545, h:1120};           // 約 15.5 × 11 公尺
-const STORE = {x:1640, y:0, w:460, h:1120};      // 右邊的收納區
-const ROOMX = 1590;                              // x 超過這條線＝收在收納區
-const BUMP = {x0:600, x1:950, d:130};          // 電視牆往外凸的那一塊
-const WALL = [[0,315],[170,315],[170,1120],[1400,1120],[1400,210],[1545,210],[1545,0],[BUMP.x1,0],[BUMP.x1,-BUMP.d],[BUMP.x0,-BUMP.d],[BUMP.x0,0],[0,0]];
+const KEY = 'life-layout-v4';
+const ROOM = {x:0, y:0, w:1485, h:972};            // 約 15 × 10 公尺（照白板手繪比例）
+const STORE = {x:1580, y:0, w:560, h:972};       // 右邊的收納區
+const ROOMX = 1530;                              // x 超過這條線＝收在收納區
+const BUMP = {x0:615, x1:785, d:90};           // 電視牆往場地裡凸出來的那一塊
+const WALL = [[0,0],[BUMP.x0,0],[BUMP.x0,BUMP.d],[BUMP.x1,BUMP.d],[BUMP.x1,0],[1485,0],[1485,972],[0,972],[0,0]];
 const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
   wood:'#D3AC7C', woodS:'#7A5638', walnut:'#A8754A', chair:'#C49565', chairB:'#7F5434',
   stool:'#A6AE89', stoolS:'#5F6648'};
@@ -189,12 +189,14 @@ const T = {
   kb:{w:140,h:32,n:'鍵盤'},
   drum:{w:46,h:28,n:'鼓'},
   podium:{w:70,h:50,n:'講台',rs:1},
+  booth:{w:110,h:84,n:'音控',rs:1},
+  photo:{w:232,h:130,n:'打卡牆',rs:1},
   text:{n:'文字',rs:1},
   path:{n:'動線'},
 };
-const RANK = {table:1, long:2, high:3, chair:4, stool:5, v:6, kb:7, drum:8, podium:9};
+const RANK = {table:1, long:2, high:3, chair:4, stool:5, v:6, kb:7, drum:8, podium:9, booth:10, photo:11};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
-const LAYER = {path:'lPath', chair:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq'};
+const LAYER = {path:'lPath', chair:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', booth:'lEq', photo:'lEq'};
 
 const $ = s => document.querySelector(s);
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
@@ -205,77 +207,79 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const norm = a => ((Math.round(a) % 360) + 360) % 360;
 
 /* =========================================================
-   預設場地：照手繪草圖的位置，放大成約 15.5 × 11 公尺
-   家具數量照影片：方桌 10 張（各 4 椅）、大長桌 1 張（6 椅）、
-   高腳桌 2 張（高腳椅 4＋3）
+   預設場地：照使用者在白板上畫的位置（白板 1 單位 ≈ 1.35 公分）
+   電視牆往場地裡凸出，兩側都有桌子；柱子旁是大長桌和兩張高腳桌
    ========================================================= */
 function defaultFixtures() {
   return [
-    {id:'f1', k:'zone', x:289, y:65, w:232, h:130, r:0, label:'打卡牆'},
-    {id:'f2', k:'dash', x:509, y:73, w:100, h:84, r:0, label:'音控'},
-    {id:'f3', k:'box', x:775, y:-95, w:300, h:45, r:0, label:'TV'},
-    {id:'f4', k:'dash', x:1303, y:81, w:115, h:84, r:0, label:'音控'},
-    {id:'f5', k:'pillar', x:774, y:653, w:180, h:165, r:0, label:'柱子'},
-    {id:'f6', k:'box', x:565, y:980, w:775, h:90, r:0, label:'吧台'},
-    {id:'f7', k:'box', x:1287, y:1031, w:118, h:77, r:0, label:'冰箱'},
-    {id:'f8', k:'label', x:1473, y:104, r:0, label:'放雜物', vert:1, fs:26},
-    {id:'f9', k:'label', x:84, y:150, r:0, label:'往走廊', fs:24},
+    {id:'f3', k:'box', x:700, y:104, w:150, h:22, r:0, label:'TV', fs:16},
+    {id:'f5', k:'pillar', x:622, y:521, w:150, h:150, r:0, label:'柱子'},
+    {id:'f6', k:'box', x:476, y:812, w:952, h:95, r:0, label:'吧台'},
+    {id:'f7', k:'box', x:1325, y:918, w:115, h:90, r:0, label:'冰箱'},
   ];
 }
 const mk = (id, t, x, y, r = 0, o = {}) => Object.assign({id, t, x, y, r}, o);
 const STORED = STORE.x + 1;
-const N_TABLE = 10, N_CHAIR = 46;
+const N_TABLE = 15, N_CHAIR = 54;
 
 function defaultItems(mode) {
   const it = [];
-  const used = new Set();
-  const cid = n => 'c' + n;
+  const used = new Set(), tables = new Set();
   let cn = 1;
-  const chair = (x, y, r) => { const id = cid(cn++); it.push(mk(id, 'chair', x, y, r)); used.add(id); };
-  const tables = new Set();
-  const table = (x, y, withChairs = true) => {
-    const id = 't' + (tables.size + 1); tables.add(id); it.push(mk(id, 'table', x, y));
+  const chair = (x, y, r) => { const id = 'c' + (cn++); it.push(mk(id, 'chair', x, y, r)); used.add(id); };
+  const table = (id, x, y, withChairs = true, o = {}) => {
+    tables.add(id); it.push(mk(id, 'table', x, y, 0, o));
     if (withChairs) [[-27,-40,180],[27,-40,180],[-27,40,0],[27,40,0]].forEach(([dx, dy, r]) => chair(x + dx, y + dy, r));
   };
-  const stoolsAround = (ids, x, y) => ids.forEach((id, k) => {
-    const a = (-90 + k * 360 / ids.length) * Math.PI / 180;
-    it.push(mk(id, 'stool', Math.round(x + 50 * Math.cos(a)), Math.round(y + 50 * Math.sin(a))));
-  });
   const high = (id, stools, x, y) => {
     if (x === null) { it.push(mk(id, 'high', STORED, 0)); stools.forEach(s => it.push(mk(s, 'stool', STORED, 0))); return; }
-    it.push(mk(id, 'high', x, y)); stoolsAround(stools, x, y);
+    it.push(mk(id, 'high', x, y));
+    stools.forEach((s, k) => { const a = (-90 + k * 360 / stools.length) * Math.PI / 180; it.push(mk(s, 'stool', Math.round(x + 50 * Math.cos(a)), Math.round(y + 50 * Math.sin(a)))); });
   };
   const S1 = ['s1', 's2', 's3', 's4'], S2 = ['s5', 's6', 's7'];
-  it.push(mk('k1', 'kb', 1094, 147, 33), mk('d1', 'drum', 1103, 236));
+  const store = (...ids) => ids.forEach(id => it.push(mk(id[0] === 'L' ? id : id, ({v:'v', b:'booth', P:'photo', L:'long'})[id[0]] || 'v', STORED, 0)));
 
   if (mode === 'orig') {
-    for (const y of [320, 470]) for (const x of [420, 580, 740]) table(x, y);   // 靠經文牆那區
-    for (const x of [840, 990, 1140]) table(x, 810);                           // 時鐘那面牆
-    table(280, 640);                                                           // 冷氣下面那張
-    it.push(mk('L1', 'long', 1250, 567));
-    [[1193, 90], [1307, 270]].forEach(([x, r]) => [-80, 0, 80].forEach(dy => chair(x, 567 + dy, r)));
-    high('H1', S1, 1000, 590); high('H2', S2, 420, 840);
+    // 電視牆兩側（左 3、右 2）
+    table('t1', 170, 85); table('t2', 373, 89); table('t3', 552, 94);
+    table('t4', 945, 89); table('t5', 1287, 81);
+    // 左牆 3 張
+    table('t6', 60, 380); table('t7', 60, 530); table('t8', 60, 680);
+    // 右上 2×2
+    table('t9', 1115, 265); table('t10', 1360, 265); table('t11', 1115, 395); table('t12', 1360, 395);
+    // 右牆靠牆（沒畫椅子）
+    table('t13', 1445, 560, false, {w:70, h:70}); table('t14', 1420, 655, false); table('t15', 1420, 745, false);
+    // 柱子上面的大長桌（6 椅）＋柱子兩側高腳桌
+    it.push(mk('L1', 'long', 639, 324, 0, {w:240, h:95}));
+    [559, 639, 719].forEach(x => { chair(x, 267, 180); chair(x, 381, 0); });
+    high('H1', S1, 457, 556); high('H2', S2, 834, 551);
+    it.push(mk('k1', 'kb', STORED, 0), mk('d1', 'drum', STORED, 0));
+    store('v1', 'v2', 'b1', 'b2', 'P1');
   }
-  if (mode === 'meet') {   // 面向 TV 排排坐
-    const L = [703, 651, 599, 547, 495], R = [845, 897, 949, 1001, 1053];
-    for (const y of [320, 410, 500]) [...L, ...R].forEach(x => chair(x, y, 0));
-    [...L.slice(1), ...R.slice(1)].forEach(x => chair(x, 600, 0));
-    it.push(mk('v1', 'v', 690, 60), mk('v2', 'v', 860, 60));
-    it.push(mk('L1', 'long', 1350, 567));
-    high('H1', S1, 1100, 850); high('H2', S2, 420, 840);
+  if (mode === 'meet') {   // 面向 TV 排排坐（第一張草圖）
+    const L = [629, 577, 525, 473, 421], R = [771, 823, 875, 927, 979];
+    for (const y of [250, 335, 420]) [...L, ...R].forEach(x => chair(x, y, 0));
+    [473, 421, 369, 317].forEach(x => chair(x, 530, 0));
+    [771, 823, 875, 927].forEach(x => chair(x, 530, 0));
+    it.push(mk('v1', 'v', 620, 170), mk('v2', 'v', 780, 170));
+    it.push(mk('k1', 'kb', 930, 140, 30), mk('d1', 'drum', 1060, 160));
+    it.push(mk('P1', 'photo', 160, 80), mk('b1', 'booth', 420, 70), mk('b2', 'booth', 1290, 80));
+    it.push(mk('L1', 'long', 1430, 520));
+    high('H1', S1, 230, 640); high('H2', S2, 1150, 650);
   }
-  if (mode === 'eat') {
-    [[644,288],[922,288],[644,456],[922,456],[463,626],[1096,626]].forEach(([x, y]) => table(x, y));
-    [380, 505, 630, 755].forEach(x => table(x, 900, false));                   // 吧台前 4 張放食物
-    it.push(mk('L1', 'long', 1350, 567));
-    const pts = [[35,228],[248,235],[283,286],[300,756],[335,815],[396,838],[906,849]];
-    it.push(mk('p1', 'path', 0, 0, 0, {pts, label:'拿食物動線'}));
-    high('H1', S1, 1130, 860); high('H2', S2, null);
+  if (mode === 'eat') {    // 第二張草圖：6 組桌椅＋吧台前 4 張放食物
+    [[590,240],[810,240],[590,370],[810,370],[430,521],[830,521]].forEach(([x, y], i) => table('t' + (i + 1), x, y));
+    [230, 400, 570, 740].forEach((x, i) => table('t' + (i + 7), x, 712, false));
+    it.push(mk('p1', 'path', 0, 0, 0, {pts:[[20,170],[190,175],[235,215],[250,560],[280,612],[335,640],[860,648]], label:'拿食物動線'}));
+    it.push(mk('k1', 'kb', 930, 140, 30), mk('d1', 'drum', 1060, 160));
+    it.push(mk('P1', 'photo', 160, 80), mk('b1', 'booth', 420, 70), mk('b2', 'booth', 1290, 80));
+    it.push(mk('L1', 'long', 1430, 520));
+    high('H1', S1, 1150, 650); high('H2', S2, null);
+    store('v1', 'v2');
   }
   // 這個模式沒用到的，放收納區
-  for (let i = 1; i <= N_TABLE; i++) if (!tables.has('t' + i)) it.push(mk('t' + i, 'table', STORED, 0));
-  for (let i = 1; i <= N_CHAIR; i++) if (!used.has(cid(i))) it.push(mk(cid(i), 'chair', STORED, 0));
-  if (mode !== 'meet') it.push(mk('v1', 'v', STORED, 0), mk('v2', 'v', STORED, 0));
+  for (let i = 1; i <= N_TABLE; i++) if (!tables.has('t' + i)) it.push(mk('t' + i, 'table', STORED, 0, i === 13 ? {w:70, h:70} : {}));
+  for (let i = 1; i <= N_CHAIR; i++) if (!used.has('c' + i)) it.push(mk('c' + i, 'chair', STORED, 0));
   packStorage(it);
   return it;
 }
@@ -408,6 +412,8 @@ function itemSVG(o) {
     case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
     case 'kb': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="${C.blue}" fill-opacity=".06" stroke="${C.blue}" stroke-width="2.2"/>${label('KB', 22, C.blue)}`;
     case 'drum': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="2" fill="${C.blue}" fill-opacity=".06" stroke="${C.blue}" stroke-width="2.2"/>${label('D', 20, C.blue)}`;
+    case 'booth': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label('音控', clamp(Math.min(h * 0.4, w * 0.36), 14, 30), C.blue)}`;
+    case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="${C.blue}" fill-opacity=".045" stroke="${C.blue}" stroke-width="2.6"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.blue)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
     case 'text': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>${label(o.text, o.fs || 28, C.ink)}`;
     case 'path': return pathSVG(o);
@@ -538,7 +544,7 @@ function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixe
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const narrow = W / H < 1.25;
-  const b = narrow ? {x0:-20, y0:-BUMP.d - 30, x1:ROOM.w + 16, y1:ROOM.h + 70} : {x0:-20, y0:-BUMP.d - 50, x1:STORE.x + STORE.w + 20, y1:ROOM.h + 70};
+  const b = narrow ? {x0:-20, y0:-30, x1:ROOM.w + 16, y1:ROOM.h + 70} : {x0:-20, y0:-50, x1:STORE.x + STORE.w + 20, y1:ROOM.h + 70};
   const pad = 14, top = 54;
   const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - top - pad - 8) / (b.y1 - b.y0));
   cam.s = s;
@@ -820,7 +826,8 @@ function autoChairs(t) {
 function findFree(o, skip = new Set()) {   // 從畫面中間往外找一個沒東西的空位
   const [cx, cy] = viewCenterInRoom(), {w, h} = size(o);
   const solid = [...S.fixtures.filter(f => f.k !== 'label'), ...items().filter(i => !isStored(i) && i.t !== 'path' && i.t !== 'text' && !skip.has(i))].map(i => aabb([i]));
-  const hit = (x, y) => x - w / 2 < 177 || x + w / 2 > 1393 || y - h / 2 < ((x + w / 2 > BUMP.x0 && x - w / 2 < BUMP.x1) ? -BUMP.d + 8 : 8) || y + h / 2 > 1112 ||
+  solid.push({x0:BUMP.x0, y0:0, x1:BUMP.x1, y1:BUMP.d});
+  const hit = (x, y) => x - w / 2 < 8 || x + w / 2 > ROOM.w - 8 || y - h / 2 < 8 || y + h / 2 > ROOM.h - 8 ||
     solid.some(b => x + w / 2 + 6 > b.x0 && x - w / 2 - 6 < b.x1 && y + h / 2 + 6 > b.y0 && y - h / 2 - 6 < b.y1);
   for (let rad = 0; rad < 700; rad += 20)
     for (let k = 0, n = Math.max(1, Math.round(rad / 10)); k < n; k++) {
@@ -831,7 +838,7 @@ function findFree(o, skip = new Set()) {   // 從畫面中間往外找一個沒�
 }
 function viewCenterInRoom() {
   const [cx, cy] = toW([stage.clientWidth / 2, stage.clientHeight / 2]);
-  return [r5(clamp(cx, 240, 1340)), r5(clamp(cy, 200, 950))];
+  return [r5(clamp(cx, 120, ROOM.w - 120)), r5(clamp(cy, 160, ROOM.h - 120))];
 }
 
 /* =========================================================
@@ -861,6 +868,8 @@ function trayDefs() {
     {key:'kb', o:mk('', 'kb', 0, 0)},
     {key:'drum', o:mk('', 'drum', 0, 0)},
     {key:'podium', o:mk('', 'podium', 0, 0)},
+    {key:'booth', o:mk('', 'booth', 0, 0)},
+    {key:'photo', o:mk('', 'photo', 0, 0, 0, {w:150, h:84})},
     {div:1},
     {key:'path', o:mk('', 'path', 0, 0, 0, {pts:[[-60,20],[-20,-18],[20,18],[60,-20]], label:''})},
     {key:'text', o:mk('', 'text', 0, 0, 0, {text:'文字', fs:30})},
@@ -1027,13 +1036,13 @@ async function exportPNG() {
   const m = mode(), its = items().filter(o => !isStored(o));
   const seats = its.filter(o => o.t === 'chair' || o.t === 'stool').length;
   const title = `${m.name}`, sub = `${seats} 個座位 · ${stamp()}`;
-  const B = {x:-30, y:-120 - BUMP.d, w:ROOM.w + 60, h:ROOM.h + 210 + BUMP.d};
+  const B = {x:-30, y:-120, w:ROOM.w + 60, h:ROOM.h + 210};
   const body = baseSVG(false) +
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') +
     ['path', 'chair', 'stool', 'x', 'v', 'kb', 'drum', 'text'].map(layerType =>
       its.filter(o => layerType === 'x' ? !LAYER[o.t] : o.t === layerType).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
-    `<text class="hand" x="0" y="${-62 - BUMP.d}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
-    `<text x="0" y="${-22 - BUMP.d}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
+    `<text class="hand" x="0" y="-62" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
+    `<text x="0" y="-22" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>`;
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
@@ -1139,7 +1148,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '大長桌講台主唱鍵盤鼓VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '大長桌講台主唱鍵盤鼓音控打卡牆VKBD收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
