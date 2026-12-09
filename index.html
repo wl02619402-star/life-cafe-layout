@@ -206,6 +206,7 @@ const T = {
   long:{w:95,h:240,n:'大長桌',rs:1,chairs:1},
   high:{w:62,h:62,n:'高腳桌',chairs:1},
   round:{w:90,h:90,n:'圓桌',rs:1,chairs:1},
+  dark:{w:160,h:46,n:'黑桌',rs:1},
   stool:{w:36,h:36,n:'高腳椅',seat:1},
   v:{w:46,h:46,n:'主唱'},
   kb:{w:140,h:32,n:'鍵盤'},
@@ -218,7 +219,7 @@ const T = {
 };
 const TABLES = ['table', 'long', 'high', 'round'];
 const SEAT = t => t === 'chair' || t === 'stool' || t === 'soft';
-const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, podium:9, booth:10, photo:11, round:3};
+const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, podium:9, booth:10, photo:11, round:3, dark:3.5};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
 const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', booth:'lEq', photo:'lEq'};
 
@@ -237,7 +238,6 @@ const norm = a => ((Math.round(a) % 360) + 360) % 360;
 function defaultFixtures() {
   return shiftItems([
     {id:'f3', k:'box', x:741, y:BUMP.d + 12, w:180, h:22, r:0, label:'TV', fs:20},
-    {id:'f13', k:'dark', x:741, y:BUMP.d + 52, w:160, h:46, r:0, label:'黑桌', fs:22},   // 電視下面的小黑桌
     {id:'f12', k:'label', x:1660, y:-90, w:60, h:150, r:0, label:'小通道', fs:30, vert:1},
     {id:'f9', k:'label', x:80, y:300, w:130, h:50, r:0, label:'入口 →', fs:34},
     {id:'f5', k:'pillar', x:622, y:752, w:150, h:150, r:0, label:'柱子'},
@@ -335,6 +335,7 @@ function defaultItems(mode) {
   }
   if (mode !== 'meet') stretchItems(it, 1530);
   if (mode === 'orig') it.find(o => o.id === 't13').y = 945;   // 櫃子上面
+  it.push(mk('bk1', 'dark', 741, BUMP.d + 52));   // 電視下面的小黑桌，每個模式可以擺不同位置
   shiftItems(it, 1530);
   it.push(mk('R1', 'round', mode === 'orig' ? 95 : STORED, mode === 'orig' ? 80 : 0));   // 電視牆最左邊、沒椅子的圓桌
   // 這個模式沒用到的，放收納區
@@ -386,7 +387,14 @@ if (!S.soft1) {   // 已存的原始場地：電視牆那排椅子改成白色�
   if (m) m.items.forEach(o => { if (o.t === 'chair' && o.x <= ROOMX && o.y < BUMP.d + 30) o.t = 'soft'; });
   S.soft1 = 1;
 }
-['f12', 'f13'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(defaultFixtures().find(f => f.id === id)); });
+{   // 黑桌原本是固定物，改回每個模式各自擺的家具
+  const f = S.fixtures.find(f => f.id === 'f13');
+  if (f) {
+    S.fixtures = S.fixtures.filter(x => x !== f);
+  }
+  S.modes.forEach(m => { if (!m.items.some(o => o.id === 'bk1')) m.items.push(f ? mk('bk1', 'dark', f.x, f.y, f.r || 0, {w:f.w, h:f.h}) : mk('bk1', 'dark', 741 + DX, BUMP.d + 52)); });
+}
+['f12'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(defaultFixtures().find(f => f.id === id)); });
 S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
 let sel = new Set();
 let roomEdit = false, drawMode = false;
@@ -484,6 +492,7 @@ function pathSVG(o) {
 function itemSVG(o) {
   const {w, h} = size(o);
   switch (o.t) {
+    case 'dark': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" fill="#2B2A27" stroke="${C.ink}" stroke-width="2"/>${label('黑桌', clamp(Math.min(h * 0.5, w * 0.3), 14, 24), '#fff')}`;
     case 'soft': return `<rect x="-19" y="-20" width="38" height="34" rx="12" fill="#FCFBF8" stroke="#9C9486" stroke-width="1.6"/>` +
       `<rect x="-21" y="10" width="42" height="11" rx="5.5" fill="#E8E3D9" stroke="#9C9486" stroke-width="1.2"/>`;
     case 'chair': return `<rect x="-19" y="-20" width="38" height="34" rx="9" fill="${C.chair}" stroke="${C.chairB}" stroke-width="1.6"/>` +
@@ -978,6 +987,7 @@ function trayDefs() {
     {key:'table', o:mk('', 'table', 0, 0)},
     {key:'long', o:mk('', 'long', 0, 0, 0, {w:255, h:74})},
     {key:'round', o:mk('', 'round', 0, 0)},
+    {key:'dark', o:mk('', 'dark', 0, 0, 0, {w:120, h:40})},
     {key:'high', o:mk('', 'high', 0, 0)},
     {key:'stool', o:mk('', 'stool', 0, 0)},
     {key:'rows', o:null},
