@@ -586,7 +586,9 @@ const CABLE = {
   aux:{n:'3.5 轉 6.3', c:'#2E9A6B'},
   hdmi:{n:'HDMI', c:'#7A4FB5'},
   power:{n:'動力線', c:'#22211F', dash:'14 9'},
+  elec:{n:'電力線', c:'#22211F', dash:'0.1 9', dot:1},
 };
+const dsh = (k, dash, dot) => k.dot ? ` stroke-dasharray="${dot}"` : k.dash ? ` stroke-dasharray="${dash}"` : '';   // 虛線／點點線
 let drawKind = null;   // null＝畫動線；canon / jack / power＝畫線
 function cableSVG(o) {
   const k = CABLE[o.cable] || CABLE.canon, p = o.pts, n = p.length;
@@ -794,7 +796,7 @@ const LIST_T = ['booth', 'rx', 'mic', 'kb', 'drum', 'di', 'spk', 'laptop', 'phon
 function gearList(m) {
   const its = m.items.filter(o => !isStored(o)), rows = [];
   LIST_T.forEach(t => { const n = its.filter(o => o.t === t).length; if (n) rows.push({key:t, name:t === 'table' ? '小桌子' : T[t].n, n}); });
-  Object.entries(CABLE).forEach(([k, c]) => { const n = its.filter(o => o.t === 'path' && o.cable === k).length; if (n) rows.push({key:'c-' + k, name:c.n, n, color:c.c, dash:c.dash}); });
+  Object.entries(CABLE).forEach(([k, c]) => { const n = its.filter(o => o.t === 'path' && o.cable === k).length; if (n) rows.push({key:'c-' + k, name:c.n, n, color:c.c, dash:c.dash, dot:c.dot}); });
   return rows;
 }
 function listSVG(m) {
@@ -805,7 +807,7 @@ function listSVG(m) {
     `<text x="${x + 32}" y="${y + 104}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">拿到一樣就點一下打勾 · ${nDone}/${rows.length}</text>`;
   rows.forEach((r, i) => {
     const ry = y + 130 + i * rh, on = !!done[r.key];
-    const mark = r.color ? `<path d="M${x + 96} ${ry + 32}H${x + 140}" stroke="${r.color}" stroke-width="6" stroke-linecap="round"${r.dash ? ' stroke-dasharray="10 7"' : ''}/>` : '';
+    const mark = r.color ? `<path d="M${x + 96} ${ry + 32}H${x + 140}" stroke="${r.color}" stroke-width="6" stroke-linecap="round"${dsh(r, '10 7', '0.1 10')}/>` : '';
     g += `<g class="lrow" data-row="${r.key}" style="cursor:pointer">` +
       `<rect x="${x + 12}" y="${ry}" width="${w - 24}" height="${rh}" fill="#fff" fill-opacity="0.001"/>` +
       (i ? `<path d="M${x + 32} ${ry}H${x + w - 32}" stroke="#E4E0D6" stroke-width="1.5"/>` : '') +
@@ -823,7 +825,7 @@ function renderList() {
   $('#layList').innerHTML = a ? listSVG(mode()) : '';
 }
 function legendHTML() {
-  return '<span class="lgd">' + Object.values(CABLE).map(k => `<span><svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${k.c}" stroke-width="4" stroke-linecap="round"${k.dash ? ' stroke-dasharray="7 5"' : ''}/></svg>${k.n}</span>`).join('') + '</span>';
+  return '<span class="lgd">' + Object.values(CABLE).map(k => `<span><svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${k.c}" stroke-width="4" stroke-linecap="round"${dsh(k, '7 5', '0.1 6')}/></svg>${k.n}</span>`).join('') + '</span>';
 }
 function renderStats() {
   if (isAudio()) { $('#stats').innerHTML = legendHTML(); return; }
@@ -1242,7 +1244,7 @@ function trayDefs() {
     {key:'label', o:{k:'label', x:0, y:0, r:0, label:'文字', fs:24}},
   ];
   if (isAudio()) return [
-    {key:'canon', cable:'canon'}, {key:'jack', cable:'jack'}, {key:'aux', cable:'aux'}, {key:'hdmi', cable:'hdmi'}, {key:'power', cable:'power'},
+    {key:'canon', cable:'canon'}, {key:'jack', cable:'jack'}, {key:'aux', cable:'aux'}, {key:'hdmi', cable:'hdmi'}, {key:'power', cable:'power'}, {key:'elec', cable:'elec'},
     {div:1},
     {key:'booth', o:mk('', 'booth', 0, 0)},
     {key:'mic', o:mk('', 'mic', 0, 0)},
@@ -1301,7 +1303,7 @@ function renderTray() {
 const PITCH = {x:52, y:85, aisle:100};   // 椅子左右間距、前後排距、中間走道寬（公分）
 function cableIcon(k) {
   const c = CABLE[k];
-  return `<svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid meet"><path d="M14 52H60V18H106" fill="none" stroke="${c.c}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"${c.dash ? ' stroke-dasharray="13 9"' : ''}/><circle cx="14" cy="52" r="8" fill="#fff" stroke="${c.c}" stroke-width="4"/><circle cx="106" cy="18" r="8" fill="#fff" stroke="${c.c}" stroke-width="4"/></svg>`;
+  return `<svg viewBox="0 0 120 70" preserveAspectRatio="xMidYMid meet"><path d="M14 52H60V18H106" fill="none" stroke="${c.c}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"${dsh(c, '13 9', '0.1 13')}/><circle cx="14" cy="52" r="8" fill="#fff" stroke="${c.c}" stroke-width="4"/><circle cx="106" cy="18" r="8" fill="#fff" stroke="${c.c}" stroke-width="4"/></svg>`;
 }
 function rowsIcon() {
   let g = '';
@@ -1512,7 +1514,7 @@ async function exportPNG() {
       its.filter(o => (LAYER[o.t] || 'lFurn') === L).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
     `<text class="hand" x="0" y="${-NOOK.up + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="0" y="${-NOOK.up + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>` +
-    (m.kind === 'audio' ? Object.values(CABLE).map((k, i) => `<g transform="translate(${420 + i * 210},${-NOOK.up + 52})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${k.dash ? ' stroke-dasharray="14 9"' : ''}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
+    (m.kind === 'audio' ? Object.values(CABLE).map((k, i) => `<g transform="translate(${420 + i * 210},${-NOOK.up + 52})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${dsh(k, '14 9', '0.1 12')}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
@@ -1618,7 +1620,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆設備清單手機插座HDMI轉拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆電力線設備清單手機插座HDMI轉拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
