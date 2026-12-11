@@ -699,9 +699,28 @@ function moveEnd(bp, i, q, straight) {   // 拉線頭：線頭到 q，旁邊那�
   p[i] = q;
   return p;
 }
+function cableAt(q, skip) {   // 手指附近別條線：先找線頭，再找線身上最近的點（接線用）
+  const tol = Math.max(20, 24 / cam.s);
+  let best = null, bd = tol;
+  items().forEach(c => {
+    if (c === skip || c.t !== 'path' || !c.cable || isStored(c)) return;
+    const P = c.pts.map(([x, y]) => [x + c.x, y + c.y]);
+    [P[0], P[P.length - 1]].forEach(e => { const d = Math.hypot(e[0] - q[0], e[1] - q[1]); if (d < bd + 8) { bd = d - 8; best = e; } });   // 線頭優先
+    for (let i = 0; i < P.length - 1; i++) {
+      const [a, b] = [P[i], P[i + 1]], vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy || 1;
+      const t = clamp(((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / L, 0, 1), pt = [a[0] + vx * t, a[1] + vy * t], d = Math.hypot(pt[0] - q[0], pt[1] - q[1]);
+      if (d < bd) { bd = d; best = pt; }
+    }
+  });
+  return best && best.map(Math.round);
+}
 function cableFromDraft(raw) {   // 從 A 拉到 B：兩頭接到設備（沒碰到設備就停在手指放開的地方），中間走直角
   const A = devAt(raw[0]), B = devAt(raw[raw.length - 1]);
-  const s0 = A ? [r5(A.x), r5(A.y)] : raw[0].map(r5), e0 = B ? [r5(B.x), r5(B.y)] : raw[raw.length - 1].map(r5);
+  const sc = !A && cableAt(raw[0]), ec = !B && cableAt(raw[raw.length - 1]);
+  const s0 = A ? [r5(A.x), r5(A.y)] : sc || raw[0].map(r5), e0 = B ? [r5(B.x), r5(B.y)] : ec || raw[raw.length - 1].map(r5);
+  const sF = !!(A || sc), eF = !!(B || ec);   // 這一頭有沒有接在東西上（沒接的那頭可以挪一點點對齊）
+  if (Math.abs(s0[0] - e0[0]) < 12) { if (!eF) e0[0] = s0[0]; else if (!sF) s0[0] = e0[0]; }
+  if (Math.abs(s0[1] - e0[1]) < 12) { if (!eF) e0[1] = s0[1]; else if (!sF) s0[1] = e0[1]; }
   let p = straighten(raw);
   if (p.length <= 3) {   // 一個轉角以內：照一開始拉的方向決定先橫還是先直
     const f = raw.find(q => Math.hypot(q[0] - raw[0][0], q[1] - raw[0][1]) > 30) || raw[raw.length - 1];
@@ -1158,7 +1177,8 @@ svg.addEventListener('pointermove', e => {
   } else if (drag.type === 'pe') {   // 拉線頭
     const o = drag.o, O = drag.orig, i = drag.i === 0 ? 0 : O.pts.length - 1, k = i === 0 ? 'a' : 'b';
     delete o[k]; delete o[k + 'o'];
-    const dv = o.cable && devAt(w), q = dv ? [r5(dv.x - o.x), r5(dv.y - o.y)] : [r5(w[0] - o.x), r5(w[1] - o.y)];
+    const dv = o.cable && devAt(w), cq = o.cable && !dv && cableAt(w, o);
+    const q = dv ? [r5(dv.x - o.x), r5(dv.y - o.y)] : cq ? [cq[0] - o.x, cq[1] - o.y] : [r5(w[0] - o.x), r5(w[1] - o.y)];
     drag.dev = dv && !dv.k ? dv : null;
     o.pts = moveEnd(O.pts, i, q, o.straight);
   } else if (drag.type === 'rs') {   // 拉右下角：角跟著手指走，對角不動
