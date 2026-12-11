@@ -211,16 +211,16 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
    ========================================================= */
 // 兩個分頁：LIFE CAFÉ（./）和宏匯廣場舞台（./?v=hh），資料各存各的
 const HH = new URLSearchParams(location.search).get('v') === 'hh';
-const KEY = HH ? 'hh-stage-v1' : 'life-layout-v9';
+const KEY = HH ? 'hh-stage-v2' : 'life-layout-v9';
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
-// 宏匯廣場：舞台寬 20 公尺、深 10 公尺，前面是觀眾席（尺寸是從照片估的，可以用「調整固定物」調）
-const ROOM = HH ? {x:0, y:0, w:2000, h:2300} : {x:0, y:0, w:1485 + DX, h:1485};      // 咖啡廳約 16.5 × 15 公尺
+// 宏匯廣場 8 樓 Zepp New Taipei：舞台寬 14.5 公尺、高 1.2 公尺（網路資料）；深度 10 公尺和觀眾席是估的
+const ROOM = HH ? {x:0, y:0, w:1450, h:2300} : {x:0, y:0, w:1485 + DX, h:1485};      // 咖啡廳約 16.5 × 15 公尺
 // 右上角的 L 型小通道：從右牆最上面直走進去，再左轉往上（尺寸是估的）
 const NOOK = HH ? {o0:0, o1:0, len:0, w:0, up:0} : {o0:30, o1:180, len:250, w:150, up:270};
 const NX = HH ? 0 : 250;                         // 第 9 版收納區往右讓出小通道的位置
 const STAGE = {d:1000};                          // 宏匯廣場舞台深度（y 0～1000 是舞台）
-const STORE = HH ? {x:2350, y:0, w:560, h:2300} : {x:1580 + DX + NX, y:0, w:560, h:1485}; // 右邊的收納區
-const ROOMX = HH ? 2300 : 1530 + DX + NX;        // x 超過這條線＝收在收納區
+const STORE = HH ? {x:1820, y:0, w:560, h:2300} : {x:1580 + DX + NX, y:0, w:560, h:1485}; // 右邊的收納區
+const ROOMX = HH ? 1770 : 1530 + DX + NX;        // x 超過這條線＝收在收納區
 const BUMP = {x0:608 + DX, x1:875 + DX, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
 const DOOR = {y0:205, y1:395};                 // 左牆入口
 // 從入口下緣繞一圈回到入口上緣，中間留缺口
@@ -256,6 +256,10 @@ const T = {
   mon:{w:70,h:44,n:'監聽喇叭',rs:1},
   kit:{w:130,h:100,n:'爵士鼓',rs:1},
   sbox:{w:76,h:44,n:'舞台接線盒',rs:1},
+  sub:{w:60,h:56,n:'超低音',rs:1},
+  ff:{w:60,h:30,n:'前補喇叭',rs:1},
+  side:{w:60,h:80,n:'側補喇叭',rs:1},
+  monx:{w:90,h:50,n:'監聽混音台',rs:1},
   riser:{w:400,h:170,n:'合唱台',rs:1},
   shield:{w:240,h:24,n:'鼓隔音板',rs:1},
   photo:{w:232,h:130,n:'打卡牆',rs:1},
@@ -266,7 +270,7 @@ const TABLES = ['table', 'long', 'high', 'round'];
 const SEAT = t => t === 'chair' || t === 'stool' || t === 'soft';
 const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, spk:8.7, mic:8.8, rx:8.9, di:8.95, pw:8.97, phone:8.98, outlet:8.99, podium:9, booth:10, photo:11, round:3, dark:3.5};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
-const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', phone:'lEq', outlet:'lEq', booth:'lEq', photo:'lEq', main:'lEq', mon:'lEq', kit:'lEq', sbox:'lEq'};
+const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', phone:'lEq', outlet:'lEq', booth:'lEq', photo:'lEq', main:'lEq', mon:'lEq', kit:'lEq', sbox:'lEq', sub:'lEq', ff:'lEq', side:'lEq', monx:'lEq'};
 
 const $ = s => document.querySelector(s);
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
@@ -451,28 +455,36 @@ function audioItems(modes) {   // 音控架設：設備＋接線範例。鋼琴�
   cab('power', pw1, sp, [P(pw1), [sp.x, pw1.y], P(sp)]);
   return it;
 }
-function hhFixtures() {   // 宏匯廣場舞台：兩側布幕、標示
+function hhFixtures() {   // Zepp New Taipei 舞台：兩側邊幕、標示
   return [
-    {id:'h1', k:'box', x:100, y:560, w:200, h:880, r:0, label:'布幕'},
-    {id:'h2', k:'box', x:1900, y:560, w:200, h:880, r:0, label:'布幕'},
-    {id:'h3', k:'label', x:1000, y:70, w:200, h:50, r:0, label:'舞台後方', fs:30},
-    {id:'h4', k:'label', x:1000, y:1450, w:200, h:50, r:0, label:'觀眾席', fs:40},
+    {id:'h1', k:'box', x:30, y:500, w:60, h:760, r:0, label:'邊幕'},
+    {id:'h2', k:'box', x:1420, y:500, w:60, h:760, r:0, label:'邊幕'},
+    {id:'h3', k:'label', x:725, y:60, w:200, h:50, r:0, label:'Zepp New Taipei 舞台 · 寬 14.5 公尺', fs:28},
+    {id:'h4', k:'label', x:725, y:1500, w:200, h:50, r:0, label:'觀眾席（站位約 2,245 人）', fs:36},
+    {id:'h5', k:'label', x:-120, y:780, w:200, h:50, r:0, label:'吊掛主喇叭 L', fs:20},
+    {id:'h6', k:'label', x:1570, y:780, w:200, h:50, r:0, label:'吊掛主喇叭 R', fs:20},
   ];
 }
-function hhItems() {   // 照照片排：左邊爵士鼓＋隔音板、中間兩區合唱台、右邊鍵盤、前緣監聽、兩側主喇叭；線讓你自己接
+function hhItems() {   // 場館本來就有的（網路資料）＋照照片排的樂手位置；線讓你自己接
   const it = [], add = (id, t, x, y, o = {}) => { const d = mk(id, t, x, y, 0, o); it.push(d); return d; };
-  add('hr1', 'riser', 830, 540, {w:420, h:170}); add('hr2', 'riser', 1250, 500, {w:400, h:170});
-  add('hsh', 'shield', 470, 570, {w:250, h:24});
-  add('hft', 'table', 1000, 1900, {w:420, h:100});
-  add('hk1', 'kit', 470, 470);
-  add('hkb', 'kb', 1600, 470); add('hdi', 'di', 1600, 560);
-  [760, 930, 1100, 1270].forEach((x, i) => add('hmc' + i, 'mic', x, i === 0 || i === 3 ? 760 : 730));
-  add('hmc4', 'mic', 1000, 880);
-  [560, 840, 1160, 1440].forEach((x, i) => add('hmo' + i, 'mon', x, 960));
-  add('hm1', 'main', 240, 940); add('hm2', 'main', 1760, 940);
-  add('hsb', 'sbox', 1890, 900);
-  add('hb1', 'booth', 1000, 1900, {w:100, h:50}); add('hlp', 'laptop', 860, 1900); add('hrx', 'rx', 1150, 1900);
-  it.push(mk('htx', 'text', 1000, 2010, 0, {text:'音控位置先估的，請拖到實際位置', fs:22}));
+  // 場館的：主喇叭吊在舞台兩側外、18 顆超低音沿舞台前緣、4 顆前補、兩側側補、監聽台在側台
+  add('hm1', 'main', -100, 900); add('hm2', 'main', 1550, 900);
+  for (let i = 0; i < 18; i++) add('hsu' + i, 'sub', 725 + (i - 8.5) * 72, 1045, {w:62, h:50});
+  [250, 560, 890, 1200].forEach((x, i) => add('hff' + i, 'ff', x, 985));
+  add('hsd1', 'side', 110, 760); add('hsd2', 'side', 110, 860); add('hsd3', 'side', 1340, 760); add('hsd4', 'side', 1340, 860);
+  add('hmx', 'monx', 1560, 380);
+  add('hsb', 'sbox', 1340, 280); add('hsb2', 'sbox', 110, 280);
+  // 樂手（照照片排，拖到實際位置）
+  add('hsh', 'shield', 330, 560, {w:240, h:24}); add('hk1', 'kit', 330, 460);
+  add('hr1', 'riser', 640, 500, {w:330, h:150}); add('hr2', 'riser', 990, 480, {w:330, h:150});
+  add('hkb', 'kb', 1200, 640); add('hdi', 'di', 1200, 720);
+  [545, 665, 785, 905].forEach((x, i) => add('hmc' + i, 'mic', x, i === 0 || i === 3 ? 760 : 730));
+  add('hmc4', 'mic', 725, 880);
+  [340, 600, 850, 1110].forEach((x, i) => add('hmo' + i, 'mon', x, 920));
+  // 音控區（觀眾席後方中間）
+  add('hft', 'table', 725, 1900, {w:420, h:100});
+  add('hb1', 'booth', 725, 1900, {w:100, h:50}); add('hlp', 'laptop', 585, 1900); add('hrx', 'rx', 875, 1900);
+  it.push(mk('htx', 'text', 725, 2010, 0, {text:'音控台 RIVAGE PM10（位置先估的，請拖到實際位置）', fs:22}));
   return it;
 }
 const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
@@ -893,8 +905,8 @@ function itemSVG(o) {
       return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="#ECE8DF" stroke="${C.ink2}" stroke-width="1.8"/>${st}${label('合唱台', clamp(Math.min(w, h) * 0.2, 14, 26), C.ink2)}`;
     }
     case 'shield': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(h / 2, 8)}" fill="#DCE5EC" stroke="#7D8FA0" stroke-width="1.8"/>${label('隔音板', clamp(h * 0.6, 11, 18), '#5D6F80')}`;
-    case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': case 'outlet': case 'main': case 'mon': case 'kit': case 'sbox': {   // 給別人看的：方框＋看得懂的字
-      const txt = {kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台', mic:'麥克風', rx:'麥克風主機', di:'DI', pw:'延長線', phone:'手機', outlet:'插座', main:'主喇叭', mon:'監聽', kit:'爵士鼓', sbox:'接線盒'}[o.t], n = txt.length, cjk = /[^\x00-\x7f]/.test(txt);
+    case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': case 'outlet': case 'main': case 'mon': case 'kit': case 'sbox': case 'sub': case 'ff': case 'side': case 'monx': {   // 給別人看的：方框＋看得懂的字
+      const txt = {kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台', mic:'麥克風', rx:'麥克風主機', di:'DI', pw:'延長線', phone:'手機', outlet:'插座', main:'主喇叭', mon:'監聽', kit:'爵士鼓', sbox:'接線盒', sub:'超低', ff:'前補', side:'側補', monx:'監聽台'}[o.t], n = txt.length, cjk = /[^\x00-\x7f]/.test(txt);
       const fs = clamp(Math.min(h * 0.62, w * (cjk ? 0.8 : 1.4) / n), 11, 28);
       return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>${label(txt, fs, C.ink)}`;
     }
@@ -927,7 +939,7 @@ function baseSVG(withStore) {
     `<polygon points="${pts}" fill="#ECE6DA"/>` +
     `<polyline points="${pts}" fill="none" stroke="${C.ink}" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/>` +
     `<path d="M0 ${STAGE.d}H${ROOM.w}" stroke="${C.ink}" stroke-width="4"/>` +
-    `<text class="hand" x="${ROOM.w + 16}" y="${STAGE.d + 8}" font-size="22" fill="${C.ink2}">舞台前緣</text>` +
+    `<text class="hand" x="${ROOM.w + 16}" y="${STAGE.d + 8}" font-size="22" fill="${C.ink2}">舞台前緣（台高 1.2 公尺）</text>` +
     `<g transform="translate(170,${ROOM.h + 45})"><path d="M0 -7V7M0 0H100M100 -7V7" stroke="${C.ink2}" stroke-width="2.2" fill="none"/>` +
     `<text class="hand" x="114" y="8" font-size="22" fill="${C.ink2}">1 公尺</text></g>`;
   return `<rect x="-3000" y="-3000" width="8000" height="8000" fill="#F6F4EE"/>` +
@@ -1039,7 +1051,7 @@ function renderSel() {
   renderCtx();
 }
 // 設備清單：音控架設模式右邊，架設時一項一項打勾
-const LIST_T = ['booth', 'rx', 'sbox', 'mic', 'kb', 'drum', 'kit', 'di', 'main', 'spk', 'mon', 'laptop', 'phone', 'outlet', 'pw', 'v', 'table'];
+const LIST_T = ['booth', 'monx', 'rx', 'sbox', 'mic', 'kb', 'drum', 'kit', 'di', 'main', 'sub', 'side', 'ff', 'spk', 'mon', 'laptop', 'phone', 'outlet', 'pw', 'v', 'table'];
 function gearList(m) {
   const its = m.items.filter(o => !isStored(o)), rows = [];
   LIST_T.forEach(t => { const n = its.filter(o => o.t === t).length; if (n) rows.push({key:t, name:t === 'table' ? '小桌子' : T[t].n, n}); });
@@ -1130,8 +1142,8 @@ function fit() {
   if (isAudio() && !roomEdit) {   // 音控架設：只看有設備的那一塊（右上角），放大好畫線
     const its = items().filter(o => !isStored(o));
     let e = its.length ? aabb(its) : {x0:ROOM.w - 700, y0:0, x1:ROOM.w, y1:400};
-    if (HH) e = {x0:Math.min(e.x0, -20), y0:Math.min(e.y0, -30), x1:Math.max(e.x1, ROOM.w + 20), y1:e.y1};   // 宏匯：整個舞台都要看得到
-    const b = {x0:e.x0 - 50, y0:Math.max(-40, e.y0 - 50), x1:Math.min(ROOM.w + 40, e.x1 + 50), y1:e.y1 + 60};
+    if (HH) e = {x0:Math.min(e.x0, -200), y0:Math.min(e.y0, -30), x1:Math.max(e.x1, ROOM.w + 200), y1:e.y1};   // 宏匯：整個舞台都要看得到
+    const b = {x0:e.x0 - 50, y0:Math.max(-40, e.y0 - 50), x1:Math.min(ROOM.w + (HH ? 260 : 40), e.x1 + 50), y1:e.y1 + 60};
     const side = W >= 760 ? 232 + 24 : 0, top = 70, pad = 14;
     const s = Math.min((W - side - pad * 2) / (b.x1 - b.x0), (H - top - pad - (side ? 8 : 70)) / (b.y1 - b.y0), 2.2);
     cam.s = s;
@@ -1582,7 +1594,7 @@ function trayDefs() {
     {key:'phone', o:mk('', 'phone', 0, 0)},
     {key:'outlet', o:mk('', 'outlet', 0, 0)},
     {key:'pw', o:mk('', 'pw', 0, 0)},
-    ...(HH ? [{key:'main', o:mk('', 'main', 0, 0)}, {key:'mon', o:mk('', 'mon', 0, 0)}, {key:'kit', o:mk('', 'kit', 0, 0)}, {key:'sbox', o:mk('', 'sbox', 0, 0)}] : []),
+    ...(HH ? [{key:'main', o:mk('', 'main', 0, 0)}, {key:'mon', o:mk('', 'mon', 0, 0)}, {key:'kit', o:mk('', 'kit', 0, 0)}, {key:'sbox', o:mk('', 'sbox', 0, 0)}, {key:'sub', o:mk('', 'sub', 0, 0)}, {key:'ff', o:mk('', 'ff', 0, 0)}, {key:'side', o:mk('', 'side', 0, 0)}, {key:'monx', o:mk('', 'monx', 0, 0)}] : []),
     {div:1},
     {key:'table', o:mk('', 'table', 0, 0, 0, {w:70, h:70})},
     ...(HH ? [{key:'riser', o:mk('', 'riser', 0, 0, 0, {w:200, h:100})}, {key:'shield', o:mk('', 'shield', 0, 0, 0, {w:160, h:24})}] : []),
