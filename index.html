@@ -161,6 +161,8 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
   .tab{padding:12px;font-size:15px}
   #stats{font-size:12px}
 }
+.dlg .fl{display:block;font-size:13px;color:#7A7468;margin:12px 0 5px;text-align:left}
+.dlg .fl:first-of-type{margin-top:4px}
 </style>
 </head>
 <body>
@@ -929,7 +931,17 @@ function pathSVG(o) {
     <path d="${d}" fill="none" stroke="${C.red}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/>
     <path d="${head}" fill="none" stroke="${C.red}" stroke-width="4" stroke-linecap="round"/>${lab}`;
 }
-function itemSVG(o) {
+const BOXTXT = Object.assign({kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台', mic:'麥克風', rx:'麥克風主機', di:'DI', pw:'延長線', phone:'手機', outlet:'插座', main:'主喇叭', mon:'Wedge', kit:'爵士鼓', sbox:'接線盒', sub:'超低', ff:'前補', side:'Side', monx:'監聽台', src:'來源', rack:'無線機櫃'}, {riser:'合唱台', shield:'隔音板'});
+const EQT = ['kb', 'drum', 'laptop', 'spk', 'booth', 'mic', 'rx', 'di', 'pw', 'phone', 'outlet', 'main', 'mon', 'kit', 'sbox', 'sub', 'ff', 'side', 'monx', 'src', 'rack', 'riser', 'shield'];
+const canLabel = o => o && EQT.includes(o.t);
+function noteSVG(o) {   // 設備底下的備註：黃色便利貼小標籤，跟設備上的字分開
+  if (!o.note || !canLabel(o)) return '';
+  const {h} = size(o), t = String(o.note), fs = 16, n = [...t].reduce((a, c) => a + (/[^\x00-\x7f]/.test(c) ? 1 : 0.58), 0), tw = n * fs + 18;
+  return `<g transform="translate(0,${h / 2 + 8})"><rect x="${-tw / 2}" y="0" width="${tw}" height="${fs + 12}" rx="${(fs + 12) / 2}" fill="#FFF3B0" stroke="#D9B84A" stroke-width="1.4"/>` +
+    `<text x="0" y="${fs + 1}" font-size="${fs}" fill="#5C4A12" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${esc(t)}</text></g>`;
+}
+function itemSVG(o) { return itemBody(o) + noteSVG(o); }
+function itemBody(o) {
   const {w, h} = size(o);
   switch (o.t) {
     case 'dark': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" fill="#2B2A27" stroke="${C.ink}" stroke-width="2"/>${label('黑桌', clamp(Math.min(h * 0.5, w * 0.3), 14, 24), '#fff')}`;
@@ -952,11 +964,11 @@ function itemSVG(o) {
     case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
     case 'riser': {   // 合唱台：一階一階
       const st = [1, 2].map(i => `<path d="M${-w / 2} ${-h / 2 + h * i / 3}H${w / 2}" stroke="${C.ink2}" stroke-opacity=".35" stroke-width="1.5"/>`).join('');
-      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="#ECE8DF" stroke="${C.ink2}" stroke-width="1.8"/>${st}${label('合唱台', clamp(Math.min(w, h) * 0.2, 14, 26), C.ink2)}`;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="#ECE8DF" stroke="${C.ink2}" stroke-width="1.8"/>${st}${label(o.label || '合唱台', clamp(Math.min(w, h) * 0.2, 14, 26), C.ink2)}`;
     }
-    case 'shield': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(h / 2, 8)}" fill="#DCE5EC" stroke="#7D8FA0" stroke-width="1.8"/>${label('隔音板', clamp(h * 0.6, 11, 18), '#5D6F80')}`;
+    case 'shield': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(h / 2, 8)}" fill="#DCE5EC" stroke="#7D8FA0" stroke-width="1.8"/>${label(o.label || '隔音板', clamp(h * 0.6, 11, 18), '#5D6F80')}`;
     case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': case 'outlet': case 'main': case 'mon': case 'kit': case 'sbox': case 'sub': case 'ff': case 'side': case 'monx': case 'src': case 'rack': {   // 給別人看的：方框＋看得懂的字
-      const base = {kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台', mic:'麥克風', rx:'麥克風主機', di:'DI', pw:'延長線', phone:'手機', outlet:'插座', main:'主喇叭', mon:'Wedge', kit:'爵士鼓', sbox:'接線盒', sub:'超低', ff:'前補', side:'Side', monx:'監聽台', src:'來源', rack:'無線機櫃'}[o.t], txt = o.label || base, n = [...txt].length, cjk = /[^\x00-\x7f]/.test(txt);
+      const base = BOXTXT[o.t], txt = o.label || base, n = [...txt].length, cjk = /[^\x00-\x7f]/.test(txt);
       const fill = o.color || '#fff';
       if (o.sub) {   // 兩行：名稱＋通道號
         const fs = clamp(Math.min(h * 0.4, w * (cjk ? 0.85 : 1.5) / n), 10, 24), sn = [...o.sub].length, fs2 = clamp(Math.min(h * 0.3, w * 1.5 / sn), 9, 18);
@@ -1028,7 +1040,7 @@ function baseSVG(withStore) {
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
 const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
-const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.color, o.title, o.rows, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
 function renderItems() {
   if (isAudio()) { syncCables(items()); placeLabels(items()); }
   const seen = new Set();
@@ -1049,6 +1061,7 @@ function renderItems() {
     if (n._tf !== t) { n.style.transform = t; n._tf = t; }
   }
   for (const [id, n] of nodes) if (!seen.has(id)) { n.remove(); nodes.delete(id); }
+  for (const o of items()) if (o.note) { const n = nodes.get(o.id); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 有黃色備註的排最上面，才不會被蓋住
 }
 function renderFx() {
   const seen = new Set(), lay = $('#layFx');
@@ -1479,7 +1492,7 @@ function renderCtx() {
   if (!(one && one.t === 'path')) B.push(['rot', '轉 90°']);
   if (one && one.t === 'path' && one.cable) B.push(['kind', '換線種']);
   if (one && one.t === 'path') B.push(['straight', one.straight ? '改彎線' : '拉直']);
-  if (one && (one.t === 'text' || one.t === 'path' || one.k)) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
+  if (one && (one.t === 'text' || one.t === 'path' || one.k || canLabel(one))) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
   if (list.length > 1 && !roomEdit && list.every(o => SEAT(o.t) && !isStored(o))) B.unshift(['rows', '排整齊']);
   if (!roomEdit && list.length > 1 && list.every(o => !o.k && !isStored(o))) {
     const g0 = list[0].g, whole = g0 && list.every(o => o.g === g0) && list.length === gids(list[0].id).length;
@@ -1929,7 +1942,7 @@ async function exportPNG() {
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') + '</g></g>' +
     (A ? listSVG(m, lx, E.y0) : '') +
     ['lPath', 'lChair', 'lFurn', 'lCab', 'lEq', 'lText'].map(L =>
-      its.filter(o => layerOf(o) === L).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
+      its.filter(o => layerOf(o) === L).sort((a, b) => !!a.note - !!b.note).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
     `<text class="hand" x="${A ? E.x0 : 0}" y="${top + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="${A ? E.x0 : 0}" y="${top + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>` +
     (A ? Object.values(CABLE).map((k, i) => `<g transform="translate(${E.x0 + i * 210},${top + 120})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${dsh(k, '14 9', '0.1 12')}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
@@ -1984,18 +1997,32 @@ function dialog(html, onOk) {
     s.querySelector('[data-x]').onclick = () => done(null);
     s.querySelector('[data-ok]').onclick = () => done(onOk(s));
     const inp = s.querySelector('input');
-    if (inp) { setTimeout(() => { inp.focus(); inp.select(); }, 30); inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(onOk(s)); if (e.key === 'Escape') done(null); }); }
+    if (inp) { setTimeout(() => { inp.focus(); inp.select(); }, 30); s.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) done(onOk(s)); if (e.key === 'Escape') done(null); })); }
   });
 }
 function ask(title, val = '', ph = '', ok = '好') {
   return dialog(`<h3>${esc(title)}</h3><input size="1" value="${esc(val)}" placeholder="${esc(ph)}" maxlength="30"><div class="row"><button class="btn sec" data-x>取消</button><button class="btn pri" data-ok>${ok}</button></div>`,
     s => s.querySelector('input').value.trim() || null);
 }
+async function editLabel(o) {   // 設備：名稱、框裡的小字、底下的備註
+  const base = o.label || BOXTXT[o.t], inner = o.t !== 'riser' && o.t !== 'shield';
+  const f = (k, t, v, ph) => `<label class="fl">${t}</label><input size="1" data-k="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}" maxlength="40">`;
+  const v = await dialog(`<h3>改字</h3>` + f('label', '名稱', base, '例如：KB1 Korg') +
+    (inner ? f('sub', '名稱下面的小字（框裡）', o.sub, '例如：Ch 21–22') : '') +
+    f('note', '設備底下的備註（黃色標籤）', o.note, '例如：需要 2 條 Canon') +
+    `<div class="row"><button class="btn sec" data-x>取消</button><button class="btn pri" data-ok>好</button></div>`,
+    s => Object.fromEntries([...s.querySelectorAll('input')].map(i => [i.dataset.k, i.value.trim()])));
+  if (!v) return;
+  snap();
+  ['label', 'sub', 'note'].forEach(k => { if (!(k in v)) return; if (v[k] && !(k === 'label' && v[k] === BOXTXT[o.t])) o[k] = v[k]; else delete o[k]; });
+  save(); renderAll();
+}
 function confirmBox(title, msg, ok, danger) {
   return dialog(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="row"><button class="btn sec" data-x>取消</button><button class="btn ${danger ? 'del' : 'pri'}" data-ok>${esc(ok)}</button></div>`, () => true);
 }
 async function editText(o) {
   if (!o) return;
+  if (canLabel(o)) return editLabel(o);
   if (!(o.t === 'text' || o.t === 'path' || o.k)) return;
   const cur = o.t === 'text' ? o.text : o.label;
   const v = await ask(o.t === 'path' ? '動線旁邊要寫什麼？' : '要寫什麼？', cur || '', o.t === 'path' ? '例如：拿食物動線' : '');
