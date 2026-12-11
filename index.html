@@ -615,6 +615,7 @@ function rounded(p, r = 26) {   // 直線，轉角圓一點
   for (let i = 1; i < p.length - 1; i++) {
     const [a, b, c] = [p[i - 1], p[i], p[i + 1]];
     const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, l1 / 2, l2 / 2);
+    if (k < 0.5) { d += `L${b}`; continue; }
     const s = [b[0] - (b[0] - a[0]) * k / l1, b[1] - (b[1] - a[1]) * k / l1], e = [b[0] + (c[0] - b[0]) * k / l2, b[1] + (c[1] - b[1]) * k / l2];
     d += `L${s.map(v => v.toFixed(1))}Q${b} ${e.map(v => v.toFixed(1))}`;
   }
@@ -630,6 +631,28 @@ const CABLE = {
 };
 const dsh = (k, dash, dot) => k.dot ? ` stroke-dasharray="${dot}"` : k.dash ? ` stroke-dasharray="${dash}"` : '';   // 虛線／點點線
 let drawKind = null;   // null＝畫動線；canon / jack / power＝畫線
+const LABPOS = new Map();   // 每條線的字放哪裡（彼此不重疊、不壓到設備）；null＝放不下就不放
+const labW = (txt, fs = 17) => [...txt].reduce((a, ch) => a + (/[\x00-\x7f]/.test(ch) ? fs * 0.56 : fs), 0) + 14;
+function placeLabels(list) {
+  LABPOS.clear();
+  const boxes = list.filter(o => !isStored(o) && LAYER[o.t] === 'lEq').map(o => { const b = aabb([o]); return [b.x0 - 4, b.y0 - 4, b.x1 + 4, b.y1 + 4]; });
+  const hit = (r) => boxes.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+  for (const c of list) {
+    if (c.t !== 'path' || !c.cable || isStored(c)) continue;
+    const txt = c.label || (CABLE[c.cable] || CABLE.canon).n, w = labW(txt), h = 26, P = c.pts.map(([x, y]) => [x + c.x, y + c.y]);
+    const segs = P.slice(0, -1).map((a, i) => ({a, b:P[i + 1], L:Math.hypot(P[i + 1][0] - a[0], P[i + 1][1] - a[1]), hz:Math.abs(P[i + 1][1] - a[1]) < 1}))
+      .filter(g => g.L > (g.hz ? w : h) + 24).sort((u, v) => (v.hz - u.hz) || v.L - u.L);
+    let got = null;
+    for (const g of segs) {
+      for (const t of [0.5, 0.35, 0.65, 0.22, 0.78]) {
+        const x = g.a[0] + (g.b[0] - g.a[0]) * t, y = g.a[1] + (g.b[1] - g.a[1]) * t, r = [x - w / 2 - 3, y - h / 2 - 3, x + w / 2 + 3, y + h / 2 + 3];
+        if (!hit(r)) { got = [x, y]; boxes.push(r); break; }
+      }
+      if (got) break;
+    }
+    LABPOS.set(c.id, got);
+  }
+}
 function cableSVG(o) {
   const k = CABLE[o.cable] || CABLE.canon, p = o.pts, n = p.length;
   const d = o.straight ? rounded(p, 18) : smooth(p);
@@ -641,7 +664,9 @@ function cableSVG(o) {
   }
   const txt = o.label || k.n, fs = 17, tw = [...txt].reduce((a, ch) => a + (/[\x00-\x7f]/.test(ch) ? fs * 0.56 : fs), 0) + 14;
   if (hi >= 0 && hb > tw + 30) { bi = hi; best = hb; }
-  const q0 = p[bi], q1 = p[bi + 1] || q0, mx = (q0[0] + q1[0]) / 2, my = (q0[1] + q1[1]) / 2;
+  const q0 = p[bi], q1 = p[bi + 1] || q0, LP = LABPOS.get(o.id);
+  let mx = (q0[0] + q1[0]) / 2, my = (q0[1] + q1[1]) / 2;
+  if (LP === null) best = 0; else if (LP) { mx = LP[0] - o.x; my = LP[1] - o.y; best = 1e9; }
   const tag = best > tw + 20 ? `<g transform="translate(${mx},${my})"><rect x="${-tw / 2}" y="${-fs * 0.75}" width="${tw}" height="${fs * 1.5}" rx="${fs * 0.75}" fill="#fff" stroke="${k.c}" stroke-width="1.6"/>${label(txt, fs, k.c)}</g>` : '';
   const dot = q => `<circle cx="${q[0]}" cy="${q[1]}" r="6" fill="#fff" stroke="${k.c}" stroke-width="3"/>`;
   return `<path d="${d}" fill="none" stroke="transparent" stroke-width="30" stroke-linecap="round"/>` +
@@ -736,28 +761,47 @@ function cableFromDraft(raw) {   // 從 A 拉到 B：兩頭接到設備（沒碰
   if (B && !B.k && B !== A) { ends.b = B.id; ends.bo = [0, 0]; }
   return {pts:p, ...ends};
 }
-function syncCables(list) {   // 設備搬走，接在上面的線頭跟著走
-  const by = new Map(list.map(o => [o.id, o]));
+function sideOf(d, q) {   // 線從設備的哪一邊進來（看線的下一個轉角在設備的哪個方向）
+  const b = bounds(d), x0 = d.x + b.x0, x1 = d.x + b.x1, y0 = d.y + b.y0, y1 = d.y + b.y1;
+  const ox = q[0] < x0 ? x0 - q[0] : q[0] > x1 ? q[0] - x1 : 0, oy = q[1] < y0 ? y0 - q[1] : q[1] > y1 ? q[1] - y1 : 0;
+  if (oy > 0 && oy >= ox) return q[1] < y0 ? 'T' : 'B';
+  if (ox > 0) return q[0] < x0 ? 'L' : 'R';
+  const dx = (q[0] - d.x) / (x1 - x0 || 1), dy = (q[1] - d.y) / (y1 - y0 || 1);
+  return Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'T' : 'B') : (dx < 0 ? 'L' : 'R');
+}
+function syncCables(list) {   // 線頭接在設備邊緣；同一邊有好幾條線就平均分開，不會擠在一起。設備搬走，線跟著走
+  const by = new Map(list.map(o => [o.id, o])), ports = new Map();
   for (const c of list) {
     if (c.t !== 'path' || !c.cable || !(c.a || c.b)) continue;
     const p = c.pts;
+    const da = by.get(c.a), db = by.get(c.b), abs = q => [q[0] + c.x, q[1] + c.y];
+    const vS = sd => sd === 'T' || sd === 'B';
+    const both3 = p.length === 3 && da && db && vS(sideOf(da, abs(p[1]))) === vS(sideOf(db, abs(p[1])));
+    if (p.length === 2 || both3) {   // 兩頭共用同一個轉角會打架：中間改成兩個轉角，兩頭才能各自調整
+      const a = p[0], b = p[p.length - 1], hz = p.length === 2 ? isH(a, b) : !vS(sideOf(da, abs(p[1]))), m = hz ? (a[0] + b[0]) / 2 : (a[1] + b[1]) / 2;
+      c.pts = hz ? [a, [m, a[1]], [m, b[1]], b] : [a, [a[0], m], [b[0], m], b];
+    }
     for (const k of ['a', 'b']) {
       const d = by.get(c[k]); if (!d || isStored(d)) continue;
-      const i = k === 'a' ? 0 : p.length - 1, j = k === 'a' ? 1 : p.length - 2;
-      const off = c[k + 'o'] || [0, 0], nx = d.x + off[0] - c.x, ny = d.y + off[1] - c.y;
-      if (p[i][0] === nx && p[i][1] === ny) continue;
-      const q = p[j];
-      if (p.length === 2) {
-        if (Math.abs(q[0] - nx) > 1 && Math.abs(q[1] - ny) > 1) {   // 不再對齊：加一個轉角
-          if (i === 0) p.splice(0, 1, [nx, ny], [nx, q[1]]); else p.splice(1, 1, [q[0], ny], [nx, ny]);
-          continue;
-        }
-      } else {
-        const horiz = Math.abs(p[i][1] - q[1]) < 1 && Math.abs(p[i][0] - q[0]) >= 1;
-        if (horiz) q[1] = ny; else q[0] = nx;
-      }
-      p[i] = [nx, ny];
+      const P = c.pts, i = k === 'a' ? 0 : P.length - 1, j = k === 'a' ? 1 : P.length - 2;
+      if (norm(d.r || 0) % 180) { const off = c[k + 'o'] || [0, 0]; P[i] = [d.x + off[0] - c.x, d.y + off[1] - c.y]; continue; }   // 轉過的設備：照舊接在記住的位置
+      const q = [P[j][0] + c.x, P[j][1] + c.y], side = sideOf(d, q), key = d.id + side;
+      if (!ports.has(key)) ports.set(key, {d, side, list:[]});
+      ports.get(key).list.push({c, i, j, at:side === 'T' || side === 'B' ? q[0] : q[1]});
     }
+  }
+  for (const {d, side, list:L} of ports.values()) {
+    L.sort((u, v) => u.at - v.at || String(u.c.id).localeCompare(String(v.c.id)));
+    const b = bounds(d), vert = side === 'T' || side === 'B', len = vert ? b.x1 - b.x0 : b.y1 - b.y0, n = L.length;
+    const sp = n > 1 ? Math.min(24, (len - 12) / (n - 1)) : 0;
+    L.forEach(({c, i, j}, k) => {
+      const off = (k - (n - 1) / 2) * sp;
+      const ex = vert ? d.x + off : side === 'L' ? d.x + b.x0 : d.x + b.x1;
+      const ey = vert ? (side === 'T' ? d.y + b.y0 : d.y + b.y1) : d.y + off;
+      const P = c.pts, lx = Math.round(ex - c.x), ly = Math.round(ey - c.y);
+      P[i] = [lx, ly];
+      if (vert) P[j] = [lx, P[j][1]]; else P[j] = [P[j][0], ly];
+    });
   }
 }
 function pathSVG(o) {
@@ -841,9 +885,9 @@ function baseSVG(withStore) {
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
 const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
-const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.pts, o.vert, o.straight, o.cable]);
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
 function renderItems() {
-  if (isAudio()) syncCables(items());
+  if (isAudio()) { syncCables(items()); placeLabels(items()); }
   const seen = new Set();
   for (const o of items()) {
     seen.add(o.id);
@@ -1167,8 +1211,6 @@ svg.addEventListener('pointermove', e => {
     const o = drag.o, O = drag.orig, w0 = drag.w0 || (drag.w0 = toW(drag.sp));
     if (!drag.bp) {
       let bp = O.pts.map(v => [...v]), i = drag.i;
-      if (i === 0 && O.a) { bp.unshift([...bp[0]]); i++; }
-      if (i === bp.length - 2 && O.b) bp.push([...bp[bp.length - 1]]);
       drag.bp = bp; drag.si = i;
     }
     const bp = drag.bp, i = drag.si, a = bp[i], b = bp[i + 1], dx = r5(w[0] - w0[0]), dy = r5(w[1] - w0[1]);
