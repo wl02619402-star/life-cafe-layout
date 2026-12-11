@@ -216,13 +216,14 @@ const HH = new URLSearchParams(location.search).get('v') === 'hh';
 const KEY = HH ? 'hh-stage-v3' : 'life-layout-v9';
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
 // 宏匯廣場 8 樓 Zepp New Taipei：舞台寬 14.5 公尺、高 1.2 公尺（網路資料）；深度 10 公尺和觀眾席是估的
-const ROOM = HH ? {x:0, y:0, w:1450, h:2300} : {x:0, y:0, w:1485 + DX, h:1485};      // 咖啡廳約 16.5 × 15 公尺
+const HK = HH ? 2 : 1;                         // 宏匯廣場：場地畫大兩倍、設備大小不變，台上才放得下
+const ROOM = HH ? {x:0, y:0, w:1450 * HK, h:2300 + 1000 * (HK - 1)} : {x:0, y:0, w:1485 + DX, h:1485};      // 咖啡廳約 16.5 × 15 公尺
 // 右上角的 L 型小通道：從右牆最上面直走進去，再左轉往上（尺寸是估的）
 const NOOK = HH ? {o0:0, o1:0, len:0, w:0, up:0} : {o0:30, o1:180, len:250, w:150, up:270};
 const NX = HH ? 0 : 250;                         // 第 9 版收納區往右讓出小通道的位置
-const STAGE = {d:1000};                          // 宏匯廣場舞台深度（y 0～1000 是舞台）
-const STORE = HH ? {x:2300, y:0, w:560, h:2300} : {x:1580 + DX + NX, y:0, w:560, h:1485}; // 右邊的收納區
-const ROOMX = HH ? 2250 : 1530 + DX + NX;        // x 超過這條線＝收在收納區
+const STAGE = {d:1000 * HK};                          // 宏匯廣場舞台深度（y 0～1000 是舞台）
+const STORE = HH ? {x:ROOM.w + 800, y:0, w:560, h:2300} : {x:1580 + DX + NX, y:0, w:560, h:1485}; // 右邊的收納區
+const ROOMX = HH ? ROOM.w + 750 : 1530 + DX + NX;        // x 超過這條線＝收在收納區
 const BUMP = {x0:608 + DX, x1:875 + DX, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
 const DOOR = {y0:205, y1:395};                 // 左牆入口
 // 從入口下緣繞一圈回到入口上緣，中間留缺口
@@ -460,7 +461,20 @@ function audioItems(modes) {   // 音控架設：設備＋接線範例。鋼琴�
   cab('power', pw1, sp, [P(pw1), [sp.x, pw1.y], P(sp)]);
   return it;
 }
-function hhFixtures() {   // Zepp New Taipei 舞台：兩側邊幕、標示
+// 舊座標（舞台 14.5 × 10 公尺原尺寸畫的）換成放大後的位置：台上 ×HK；觀眾席只往下移；舞台外的東西跟著邊緣走；接線表高度不動
+function hhMap(o, fx) {
+  const W = 1450, D = 1000, mx = x => x < 0 ? x : x > W ? x + W * (HK - 1) : x * HK, my = y => y <= D ? y * HK : y + D * (HK - 1);
+  const r = Object.assign({}, o);
+  if (!fx && o.x > 2250) { r.x = o.x - 2300 + STORE.x; return r; }   // 收納區裡的
+  if (o.t === 'patch') { r.x = mx(o.x); return r; }
+  if (o.x != null) { r.x = mx(o.x); r.y = my(o.y); }
+  if (o.pts) r.pts = o.pts.map(([x, y]) => [mx(x), my(y)]);
+  if (fx && o.k !== 'label') { r.w = o.w * HK; r.h = o.h * HK; }
+  return r;
+}
+const hhFixtures = () => hhFixtures0().map(f => hhMap(f, 1));
+const hhItems = () => hhItems0().map(o => hhMap(o));
+function hhFixtures0() {   // Zepp New Taipei 舞台：兩側邊幕、標示
   return [
     {id:'h1', k:'box', x:30, y:500, w:60, h:760, r:0, label:'邊幕'},
     {id:'h2', k:'box', x:1420, y:500, w:60, h:760, r:0, label:'邊幕'},
@@ -492,7 +506,7 @@ const PATCH = [   // 照廠商的 Patch 表：接線盒、位置、顏色、[RIO
     ['RY4-10',58,'WS17/violin1','教會 Sennheiser'],['RY4-11',59,'WS18/violin2','教會 Sennheiser'],['RY4-12',60,'WS19/cello1','教會 Sennheiser'],['RY4-13',61,'WS20/cello2','教會 Sennheiser'],
     ['RY4-14',62,'DrumBoy snare1','e904+TA80'],['RY4-15',63,'DrumBoy snare2','e904+TA80'],['RY4-16',64,'18" Tom','Tom mic +48v']]},
 ];
-function hhItems() {   // 場館本來就有的（網路資料）＋廠商 Patch 表的接線盒與來源；線讓你自己接
+function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patch 表的接線盒與來源；線讓你自己接
   const it = [], add = (id, t, x, y, o = {}) => { const d = mk(id, t, x, y, 0, o); it.push(d); return d; };
   const box = id => PATCH.find(p => p.id === id).color;
   // 場館的：主喇叭吊在舞台兩側外、18 顆超低音沿舞台前緣、4 顆前補、Side、右台 CL5 監聽台
@@ -548,7 +562,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -622,10 +636,15 @@ if (!S.audio4) {   // 音控架設的場地放大，重新排整齊（舊的排�
 S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
 }
 if (HH && !S.m12) {   // CL5 在畫面右邊，旁邊有 M1、M2 機櫃（舊存檔也一起改）
-  const its = S.modes[0].items, def = hhItems(), cl = its.find(o => o.id === 'hmx');
+  const its = S.modes[0].items, def = hhItems0(), cl = its.find(o => o.id === 'hmx');
   if (cl) Object.assign(cl, {x:1550, y:620, sub:'Monitor'});
   ['hm1r', 'hm2r'].forEach(id => { if (!its.some(o => o.id === id)) its.push(def.find(o => o.id === id)); });
   S.m12 = 1;
+}
+if (HH && !S.hk2) {   // 場地放大兩倍：你擺好的東西照比例搬過去，設備大小不變
+  S.modes.forEach(m => { m.items = m.items.map(o => hhMap(o)); });
+  S.fixtures = S.fixtures.map(f => hhMap(f, 1));
+  S.hk2 = 1;
 }
 let sel = new Set();
 let roomEdit = false, drawMode = false;
@@ -1032,8 +1051,8 @@ function baseSVG(withStore) {
     `<polyline points="${pts}" fill="none" stroke="${C.ink}" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/>` +
     `<path d="M0 ${STAGE.d}H${ROOM.w}" stroke="${C.ink}" stroke-width="4"/>` +
     `<text class="hand" x="${ROOM.w / 2}" y="${STAGE.d + 110}" font-size="22" fill="${C.ink2}" text-anchor="middle">↑ 舞台前緣（台高 1.2 公尺）</text>` +
-    `<g transform="translate(170,${ROOM.h + 45})"><path d="M0 -7V7M0 0H100M100 -7V7" stroke="${C.ink2}" stroke-width="2.2" fill="none"/>` +
-    `<text class="hand" x="114" y="8" font-size="22" fill="${C.ink2}">1 公尺</text></g>`;
+    `<g transform="translate(40,${STAGE.d + 105})"><path d="M0 -7V7M0 0H${100 * HK}M${100 * HK} -7V7" stroke="${C.ink2}" stroke-width="2.2" fill="none"/>` +
+    `<text class="hand" x="${100 * HK + 14}" y="8" font-size="22" fill="${C.ink2}">1 公尺</text></g>`;
   return `<rect x="-3000" y="-3000" width="8000" height="8000" fill="#F6F4EE"/>` +
     (withStore ? `<g id="storeG"><rect x="${STORE.x}" y="${STORE.y}" width="${STORE.w}" height="${STORE.h}" rx="20" fill="#EFEBE3" stroke="#CFC9BB" stroke-width="2" stroke-dasharray="10 8"/>
       <text class="hand" x="${STORE.x + 20}" y="${STORE.y - 16}" font-size="24" fill="${C.ink2}">收納區 · 這個模式沒擺出來的</text></g>` : '') +
