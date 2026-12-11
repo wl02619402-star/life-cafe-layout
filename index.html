@@ -169,7 +169,7 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
     <button class="brand" id="bVenue" title="換場地">場地模擬<b>LIFE CAFÉ</b><svg class="cv" viewBox="0 0 12 12" width="12" height="12"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <nav class="tabs" id="tabs"></nav>
     <div class="tools">
-      <button class="tb" id="bRoom" title="拖曳冰箱、櫃子、吧台、柱子等固定的東西">改場地</button>
+      <button class="tb" id="bRoom" title="拖曳冰箱、櫃子、吧台、柱子等固定的東西">調整固定物</button>
       <button class="ib" id="bUndo" title="復原"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
       <button class="ib" id="bRedo" title="重做"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       <button class="ib" id="bShare" title="存成圖片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg></button>
@@ -191,7 +191,7 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
     <div id="stats"></div>
     <div id="gear" class="hidden"></div>
     <div id="ctx" class="hidden"></div>
-    <div id="bnRoom" class="banner hidden"><span>正在改場地：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
+    <div id="bnRoom" class="banner hidden"><span>正在調整固定物：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
     <div id="bnDraw" class="banner red hidden"><span id="bnDrawT">用手指在場地上畫出動線，放開就完成</span><button id="bDrawX">取消</button></div>
     <div class="zoom">
       <button class="ib" id="zIn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>
@@ -213,7 +213,7 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
 const HH = new URLSearchParams(location.search).get('v') === 'hh';
 const KEY = HH ? 'hh-stage-v1' : 'life-layout-v9';
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
-// 宏匯廣場：舞台寬 20 公尺、深 10 公尺，前面是觀眾席（尺寸是從照片估的，可以用「改場地」調）
+// 宏匯廣場：舞台寬 20 公尺、深 10 公尺，前面是觀眾席（尺寸是從照片估的，可以用「調整固定物」調）
 const ROOM = HH ? {x:0, y:0, w:2000, h:2300} : {x:0, y:0, w:1485 + DX, h:1485};      // 咖啡廳約 16.5 × 15 公尺
 // 右上角的 L 型小通道：從右牆最上面直走進去，再左轉往上（尺寸是估的）
 const NOOK = HH ? {o0:0, o1:0, len:0, w:0, up:0} : {o0:30, o1:180, len:250, w:150, up:270};
@@ -1106,7 +1106,7 @@ function renderTabs() {
 }
 function renderAll() {
   stage.classList.toggle('room', roomEdit);
-  $('#bnRoom').classList.toggle('hidden', !roomEdit); $('#bRoom').classList.toggle('on', roomEdit); $('#bRoom').textContent = roomEdit ? '改好了' : '改場地';
+  $('#bnRoom').classList.toggle('hidden', !roomEdit); $('#bRoom').classList.toggle('on', roomEdit); $('#bRoom').textContent = roomEdit ? '改好了' : '調整固定物';
   $('#bnDraw').classList.toggle('hidden', !drawMode);
   $('#bnDraw').style.background = drawMode && drawKind ? CABLE[drawKind].c : '';
   $('#bnDrawT').textContent = drawKind ? `從一台設備拉到另一台就接好「${CABLE[drawKind].n}」，可以一直接` : '用手指在場地上畫出動線，放開就完成';
@@ -1780,7 +1780,7 @@ $('#tabs').addEventListener('click', async e => {
    ========================================================= */
 $('#bMore').addEventListener('click', e => {
   menu(e.currentTarget, [
-    {icon:'front', label:roomEdit ? '結束改場地' : HH ? '改場地（布幕、文字…）' : '改場地（柱子、吧台、TV…）', fn:toggleRoom},
+    {icon:'front', label:roomEdit ? '結束調整固定物' : HH ? '調整固定物（布幕、文字…）' : '調整固定物（柱子、吧台、TV…）', fn:toggleRoom},
     {hr:1},
     {icon:'out', label:'存成圖片', fn:exportPNG},
     {icon:'store', label:'下載備份檔', fn:exportJSON},
@@ -1792,7 +1792,7 @@ $('#bMore').addEventListener('click', e => {
   ], true);
 });
 $('#bShare').addEventListener('click', exportPNG);
-function toggleRoom() { if (isAudio() && AZ !== 1 && !roomEdit) { toast('音控架設的場地是放大畫的，改場地請到其他模式'); return; } roomEdit = !roomEdit; drawMode = false; sel.clear(); renderAll(); if (roomEdit) toast('固定的東西改了，所有模式都會一起改'); }
+function toggleRoom() { if (isAudio() && AZ !== 1 && !roomEdit) { toast('音控架設的場地是放大畫的，調整固定物請到其他模式'); return; } roomEdit = !roomEdit; drawMode = false; sel.clear(); renderAll(); if (roomEdit) toast('固定的東西改了，所有模式都會一起改'); }
 $('#bRoomDone').addEventListener('click', toggleRoom);
 $('#bRoom').addEventListener('click', toggleRoom);
 document.querySelectorAll('button[title]').forEach(b => b.setAttribute('aria-label', b.title));
@@ -1958,7 +1958,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '場地模擬宏匯廣場舞台後方前緣觀眾席布幕合唱台隔音板爵士鼓主喇叭監聽接線盒先估請到實際位置小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆電力線設備清單手機插座HDMI轉拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '場地模擬調整固定物結束宏匯廣場舞台後方前緣觀眾席布幕合唱台隔音板爵士鼓主喇叭監聽接線盒先估請到實際位置小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆電力線設備清單手機插座HDMI轉拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
