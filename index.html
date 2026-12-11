@@ -222,6 +222,7 @@ const T = {
   rx:{w:76,h:40,n:'麥克風主機',rs:1},
   di:{w:44,h:32,n:'DI',rs:1},
   pw:{w:80,h:26,n:'延長線',rs:1},
+  phone:{w:40,h:30,n:'手機',rs:1},
   podium:{w:70,h:50,n:'講台',rs:1},
   booth:{w:56,h:36,n:'音控台',rs:1},
   photo:{w:232,h:130,n:'打卡牆',rs:1},
@@ -230,9 +231,9 @@ const T = {
 };
 const TABLES = ['table', 'long', 'high', 'round'];
 const SEAT = t => t === 'chair' || t === 'stool' || t === 'soft';
-const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, spk:8.7, mic:8.8, rx:8.9, di:8.95, pw:8.97, podium:9, booth:10, photo:11, round:3, dark:3.5};
+const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, spk:8.7, mic:8.8, rx:8.9, di:8.95, pw:8.97, phone:8.98, podium:9, booth:10, photo:11, round:3, dark:3.5};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
-const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', booth:'lEq', photo:'lEq'};
+const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', phone:'lEq', booth:'lEq', photo:'lEq'};
 
 const $ = s => document.querySelector(s);
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
@@ -358,33 +359,32 @@ function audioItems() {   // 音控架設：設備＋接線範例（聚會模式
   const it = [];
   const dev = (id, t, x, y, o = {}) => it.push(mk(id, t, x, y, 0, o));
   const cab = (kind, pts) => it.push(mk(uid(), 'path', 0, 0, 0, {pts, label:'', straight:1, cable:kind}));
-  // 台前：喇叭、麥克風、鍵盤＋DI、木箱鼓＋收音麥克風
-  dev('as1', 'spk', 330, 230); dev('as2', 'spk', 1360, 230);
+  // 台前：喇叭（mono 一顆）、麥克風、鍵盤＋DI、木箱鼓＋收音麥克風、拉過來的延長線
+  dev('as1', 'spk', 330, 230);
   dev('am1', 'mic', 560, 250); dev('am2', 'mic', 920, 250);
   dev('akb', 'kb', 1080, 250); dev('adi', 'di', 1080, 350);
   dev('adr', 'drum', 1240, 250); dev('am3', 'mic', 1240, 340);
   dev('apw1', 'pw', 900, 400);
   it.push(mk('atx', 'text', 740, 320, 0, {text:'無線麥克風不用接線', fs:20}));
-  // 後面：音控桌（音控台＋筆電）、麥克風主機、延長線
+  // 後面：音控桌（音控台＋筆電）、麥克風主機、手機、延長線
   dev('at1', 'table', 500, 1000, {w:220, h:80}); dev('ab1', 'booth', 440, 1000, {w:100, h:50}); dev('alp', 'laptop', 565, 1000);
   dev('at2', 'table', 290, 1000, {w:70, h:70}); dev('arx', 'rx', 290, 1000);
-  dev('apw2', 'pw', 440, 1110);
-  // Canon 線：全部接回音控台
-  cab('canon', [[290, 1000], [440, 1000]]);                                   // 麥克風主機 → 音控台
-  cab('canon', [[400, 1000], [400, 940], [200, 940], [200, 230], [330, 230]]); // 音控台 → 左喇叭
-  cab('canon', [[420, 1000], [420, 500], [1360, 500], [1360, 230]]);         // 音控台 → 右喇叭
-  cab('canon', [[460, 1000], [460, 560], [1080, 560], [1080, 350]]);         // DI → 音控台
-  cab('canon', [[480, 1000], [480, 620], [1240, 620], [1240, 340]]);         // 鼓的麥克風 → 音控台
-  // Jack 線
-  cab('jack', [[1080, 250], [1080, 350]]);                                  // 鍵盤 → DI
-  cab('jack', [[565, 1000], [440, 1000]]);                                    // 筆電 → 音控台
-  // 動力線
-  cab('power', [[440, 1110], [440, 1000]]);                                   // 延長線 → 音控台
-  cab('power', [[440, 1110], [290, 1110], [290, 1000]]);                       // 延長線 → 麥克風主機
-  cab('power', [[440, 1110], [565, 1110], [565, 1000]]);                       // 延長線 → 筆電
-  cab('power', [[900, 400], [1120, 400], [1120, 250]]);                     // 台前延長線 → 鍵盤
-  cab('power', [[930, 400], [930, 440], [1360, 440], [1360, 230]]);         // 台前延長線 → 右喇叭
-  cab('power', [[870, 400], [870, 440], [330, 440], [330, 230]]);           // 台前延長線 → 左喇叭
+  dev('aph', 'phone', 640, 1120);
+  dev('apw2', 'pw', 400, 1110);
+  // 聲音：全部接回音控台
+  cab('canon', [[290, 1000], [440, 1000]]);                                    // 麥克風主機 → 音控台
+  cab('canon', [[410, 1000], [410, 940], [200, 940], [200, 230], [330, 230]]); // 音控台 → 喇叭（mono，一條）
+  cab('canon', [[460, 1000], [460, 560], [1080, 560], [1080, 350]]);           // DI → 音控台
+  cab('canon', [[480, 1000], [480, 620], [1240, 620], [1240, 340]]);           // 鼓的麥克風 → 音控台
+  cab('jack', [[1080, 250], [1080, 350]]);                                     // 鍵盤 → DI
+  cab('aux', [[640, 1120], [640, 1070], [470, 1070], [470, 1000]]);            // 手機（背景音樂）→ 音控台
+  // 畫面：筆電用 HDMI 接電視，不出聲
+  cab('hdmi', [[565, 1000], [740, 1000], [740, BUMP.d + 12]]);
+  // 動力線：一條給音控台＋麥克風主機，另一條拉到台前給鍵盤＋喇叭
+  cab('power', [[400, 1110], [400, 1000]]);
+  cab('power', [[400, 1110], [290, 1110], [290, 1000]]);
+  cab('power', [[900, 400], [1120, 400], [1120, 250]]);
+  cab('power', [[870, 400], [870, 440], [330, 440], [330, 230]]);
   shiftItems(it, 1e9);
   return it;
 }
@@ -447,6 +447,11 @@ if (!S.soft1) {   // 已存的原始場地：電視牆那排椅子改成白色�
 if (!S.audio1) {   // 舊存檔加上「音控架設」模式
   if (!S.modes.some(m => m.kind === 'audio')) S.modes.push({id:'audio', name:'音控架設', builtin:1, kind:'audio', items:audioItems()});
   S.audio1 = 1;
+}
+if (!S.audio2) {   // 照實際接法換掉範例：筆電走 HDMI、手機 3.5 轉 6.3、喇叭 mono 一條
+  const m = S.modes.find(m => m.kind === 'audio' && m.builtin);
+  if (m) { m.items = audioItems(); m.done = {}; }
+  S.audio2 = 1;
 }
 ['f12'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(defaultFixtures().find(f => f.id === id)); });
 S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
@@ -561,6 +566,8 @@ function rounded(p, r = 26) {   // 直線，轉角圓一點
 const CABLE = {
   canon:{n:'Canon 線', c:'#2F6FD0'},
   jack:{n:'Jack 線', c:'#D9861A'},
+  aux:{n:'3.5 轉 6.3', c:'#2E9A6B'},
+  hdmi:{n:'HDMI', c:'#7A4FB5'},
   power:{n:'動力線', c:'#D2402F', dash:'14 9'},
 };
 let drawKind = null;   // null＝畫動線；canon / jack / power＝畫線
@@ -578,7 +585,7 @@ function cableSVG(o) {
     dot(p[0]) + dot(p[n - 1]) + tag;
 }
 function snapEnds(pts) {   // 線頭碰到設備，就接到設備中間
-  const devs = items().filter(o => !isStored(o) && LAYER[o.t] === 'lEq');
+  const devs = [...items().filter(o => !isStored(o) && LAYER[o.t] === 'lEq'), ...S.fixtures.filter(f => f.k !== 'label')];
   const hit = q => { let best = null, bd = 1e9; devs.forEach(o => { const b = aabb([o]); if (q[0] > b.x0 - 24 && q[0] < b.x1 + 24 && q[1] > b.y0 - 24 && q[1] < b.y1 + 24) { const dd = Math.hypot(q[0] - o.x, q[1] - o.y); if (dd < bd) { bd = dd; best = o; } } }); return best; };
   const p = pts.map(q => [...q]);
   [[0, 1], [p.length - 1, p.length - 2]].forEach(([i, j]) => {
@@ -629,8 +636,8 @@ function itemSVG(o) {
     case 'high': return `<circle r="${w / 2}" fill="${C.wood}" stroke="${C.woodS}" stroke-width="1.6"/><circle r="8" fill="none" stroke="${C.woodS}" stroke-opacity=".45" stroke-width="1.2"/>`;
     case 'stool': return `<circle r="${w / 2}" fill="${C.stool}" stroke="${C.stoolS}" stroke-width="1.5"/>`;
     case 'v': return `<circle r="22" fill="${C.blue}" fill-opacity=".07" stroke="${C.blue}" stroke-width="2.2"/>${label('V', 26, C.blue)}`;
-    case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': {   // 給別人看的：方框＋看得懂的字
-      const txt = {kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台', mic:'麥克風', rx:'麥克風主機', di:'DI', pw:'延長線'}[o.t], n = txt.length, cjk = /[^\x00-\x7f]/.test(txt);
+    case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': {   // 給別人看的：方框＋看得懂的字
+      const txt = {kb:'KB', drum:'Drum', laptop:'筆電', spk:'喇叭', booth:'音控台', mic:'麥克風', rx:'麥克風主機', di:'DI', pw:'延長線', phone:'手機'}[o.t], n = txt.length, cjk = /[^\x00-\x7f]/.test(txt);
       const fs = clamp(Math.min(h * 0.62, w * (cjk ? 0.8 : 1.4) / n), 11, 28);
       return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>${label(txt, fs, C.ink)}`;
     }
@@ -734,7 +741,7 @@ function renderSel() {
   renderCtx();
 }
 // 設備清單：音控架設模式右邊，架設時一項一項打勾
-const LIST_T = ['booth', 'rx', 'mic', 'kb', 'drum', 'di', 'spk', 'laptop', 'pw', 'v', 'table'];
+const LIST_T = ['booth', 'rx', 'mic', 'kb', 'drum', 'di', 'spk', 'laptop', 'phone', 'pw', 'v', 'table'];
 function gearList(m) {
   const its = m.items.filter(o => !isStored(o)), rows = [];
   LIST_T.forEach(t => { const n = its.filter(o => o.t === t).length; if (n) rows.push({key:t, name:t === 'table' ? '小桌子' : T[t].n, n}); });
@@ -1186,7 +1193,7 @@ function trayDefs() {
     {key:'label', o:{k:'label', x:0, y:0, r:0, label:'文字', fs:24}},
   ];
   if (isAudio()) return [
-    {key:'canon', cable:'canon'}, {key:'jack', cable:'jack'}, {key:'power', cable:'power'},
+    {key:'canon', cable:'canon'}, {key:'jack', cable:'jack'}, {key:'aux', cable:'aux'}, {key:'hdmi', cable:'hdmi'}, {key:'power', cable:'power'},
     {div:1},
     {key:'booth', o:mk('', 'booth', 0, 0)},
     {key:'mic', o:mk('', 'mic', 0, 0)},
@@ -1196,6 +1203,7 @@ function trayDefs() {
     {key:'di', o:mk('', 'di', 0, 0)},
     {key:'spk', o:mk('', 'spk', 0, 0)},
     {key:'laptop', o:mk('', 'laptop', 0, 0)},
+    {key:'phone', o:mk('', 'phone', 0, 0)},
     {key:'pw', o:mk('', 'pw', 0, 0)},
     {div:1},
     {key:'table', o:mk('', 'table', 0, 0, 0, {w:70, h:70})},
@@ -1454,7 +1462,7 @@ async function exportPNG() {
       its.filter(o => (LAYER[o.t] || 'lFurn') === L).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
     `<text class="hand" x="0" y="${-NOOK.up + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="0" y="${-NOOK.up + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>` +
-    (m.kind === 'audio' ? Object.values(CABLE).map((k, i) => `<g transform="translate(${420 + i * 200},${-NOOK.up + 52})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${k.dash ? ' stroke-dasharray="14 9"' : ''}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
+    (m.kind === 'audio' ? Object.values(CABLE).map((k, i) => `<g transform="translate(${420 + i * 210},${-NOOK.up + 52})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${k.dash ? ' stroke-dasharray="14 9"' : ''}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
@@ -1560,7 +1568,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
-    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆設備清單拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
+    '小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆設備清單手機HDMI轉拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
 }
 </script>
