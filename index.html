@@ -64,6 +64,22 @@ header{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-
   padding:8px 12px;border-radius:10px;pointer-events:none;line-height:1.35}
 #stats b{color:var(--ink);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 #stats .sep{display:inline-block;width:1px;height:11px;background:var(--ink3);margin:0 8px;vertical-align:-1px}
+#gear{position:absolute;right:12px;top:12px;width:232px;max-height:calc(100% - 152px);overflow:auto;background:#fff;
+  border-radius:14px;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;font-size:14px;color:var(--ink)}
+#gear.hidden{display:none}
+#gear .gh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:12px 16px 8px;cursor:pointer;position:sticky;top:0;background:#fff}
+#gear .gh b{font-size:16px;font-weight:600}
+#gear .gh span{color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+#gear .gr{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-top:1px solid #EEEAE2;cursor:pointer;user-select:none}
+#gear .gr i{flex:none;width:20px;height:20px;border:2px solid var(--ink);border-radius:5px;display:grid;place-items:center}
+#gear .gr.on i{background:var(--ink)}
+#gear .gr.on i::after{content:'';width:9px;height:5px;border:solid #fff;border-width:0 0 2.4px 2.4px;transform:translate(0,-1px) rotate(-45deg)}
+#gear .gr svg{flex:none}
+#gear .gr .nm{flex:1}
+#gear .gr.on .nm{color:var(--ink2);text-decoration:line-through}
+#gear .gr .ct{color:var(--ink2);font-variant-numeric:tabular-nums}
+#gear.fold .gr{display:none}
+@media (max-width:760px){#gear{width:auto;max-width:calc(100% - 24px);top:auto;bottom:12px;right:72px;max-height:55%}}
 .zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:4px;
   background:#fff;border-radius:14px;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;padding:4px}
 .banner{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
@@ -168,6 +184,7 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
       </g>
     </svg>
     <div id="stats"></div>
+    <div id="gear" class="hidden"></div>
     <div id="ctx" class="hidden"></div>
     <div id="bnRoom" class="banner hidden"><span>正在改場地：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
     <div id="bnDraw" class="banner red hidden"><span id="bnDrawT">用手指在場地上畫出動線，放開就完成</span><button id="bDrawX">取消</button></div>
@@ -613,6 +630,46 @@ function devAt(q) {   // 手指附近的設備（越近越優先；手機上縮�
   });
   return best;
 }
+function segAt(o, w) {   // 手指最靠近線的哪一段
+  const q = [w[0] - o.x, w[1] - o.y], p = o.pts;
+  let bi = 0, bd = 1e9;
+  for (let i = 0; i < p.length - 1; i++) {
+    const [a, b] = [p[i], p[i + 1]], vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy || 1;
+    const t = clamp(((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / L, 0, 1), d = Math.hypot(a[0] + vx * t - q[0], a[1] + vy * t - q[1]);
+    if (d < bd) { bd = d; bi = i; }
+  }
+  return bi;
+}
+const isH = (a, b) => Math.abs(b[1] - a[1]) <= Math.abs(b[0] - a[0]);
+function tidyPts(p) {   // 拿掉重複的點和同一直線上的中間點
+  const out = [p[0]];
+  for (let i = 1; i < p.length; i++) {
+    const last = out[out.length - 1];
+    if (Math.hypot(p[i][0] - last[0], p[i][1] - last[1]) < 1 && i < p.length - 1) continue;
+    if (out.length >= 2 && i < p.length) {
+      const a = out[out.length - 2], cross = (last[0] - a[0]) * (p[i][1] - last[1]) - (last[1] - a[1]) * (p[i][0] - last[0]);
+      const back = (last[0] - a[0]) * (p[i][0] - last[0]) + (last[1] - a[1]) * (p[i][1] - last[1]);
+      if (Math.abs(cross) < 1 && back >= 0) { out[out.length - 1] = p[i]; continue; }
+    }
+    out.push(p[i]);
+  }
+  if (out.length === 1) out.push([...p[p.length - 1]]);
+  return out;
+}
+function moveEnd(bp, i, q, straight) {   // 拉線頭：線頭到 q，旁邊那一段跟著保持直角
+  const p = bp.map(v => [...v]), j = i === 0 ? 1 : p.length - 2;
+  if (!straight) { p[i] = q; return p; }
+  if (p.length === 2) {
+    const far = p[j], hz = isH(p[i], far);
+    p[i] = q;
+    if (Math.abs(q[0] - far[0]) < 1 || Math.abs(q[1] - far[1]) < 1) return p;
+    const el = hz ? [q[0], far[1]] : [far[0], q[1]];
+    return i === 0 ? [q, el, far] : [far, el, q];
+  }
+  if (isH(p[i], p[j])) p[j][1] = q[1]; else p[j][0] = q[0];
+  p[i] = q;
+  return p;
+}
 function cableFromDraft(raw) {   // 從 A 拉到 B：兩頭接到設備（沒碰到設備就停在手指放開的地方），中間走直角
   const A = devAt(raw[0]), B = devAt(raw[raw.length - 1]);
   const s0 = A ? [r5(A.x), r5(A.y)] : raw[0].map(r5), e0 = B ? [r5(B.x), r5(B.y)] : raw[raw.length - 1].map(r5);
@@ -776,8 +833,22 @@ function renderSel() {
   for (const o of list) {
     if (o.t === 'path') {   // 線只描線本身，不框一大塊
       const d = o.straight ? rounded(o.pts, o.cable ? 18 : 26) : smooth(o.pts);
-      h += `<g transform="translate(${o.x},${o.y})"><path d="${d}" fill="none" stroke="${C.hl}" stroke-opacity=".45" stroke-width="${16 / s}" stroke-linecap="round" stroke-linejoin="round"/>` +
-        [o.pts[0], o.pts[o.pts.length - 1]].map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="${9 / s}" fill="#fff" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('') + '</g>';
+      const P = o.pts, n = P.length, one = list.length === 1 && !drag;
+      h += `<g transform="translate(${o.x},${o.y})"><path d="${d}" fill="none" stroke="${C.hl}" stroke-opacity=".45" stroke-width="${16 / s}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (one && o.straight) P.slice(0, -1).forEach((a, i) => {   // 每一段中間有個把手，拉它整段平移
+        const b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 44 / s) return;
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, hz = isH(a, b), lw = 26 / s, lh = 12 / s;
+        const [w2, h2] = hz ? [lw, lh] : [lh, lw];
+        h += `<rect class="handle" data-h="seg" data-i="${i}" x="${mx - w2 / 2}" y="${my - h2 / 2}" width="${w2}" height="${h2}" rx="${6 / s}" fill="#fff" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` +
+          `<rect data-h="seg" data-i="${i}" x="${mx - w2 / 2 - 14 / s}" y="${my - h2 / 2 - 14 / s}" width="${w2 + 28 / s}" height="${h2 + 28 / s}" fill="transparent"/>`;
+      });
+      [0, n - 1].forEach(i => {
+        const q = P[i];
+        h += `<circle class="handle"${one ? ` data-h="pe" data-i="${i}"` : ''} cx="${q[0]}" cy="${q[1]}" r="${10 / s}" fill="#fff" stroke="${C.hl}" stroke-width="3" vector-effect="non-scaling-stroke"/>` +
+          (one ? `<circle data-h="pe" data-i="${i}" cx="${q[0]}" cy="${q[1]}" r="${24 / s}" fill="transparent"/>` : '');
+      });
+      h += '</g>';
       continue;
     }
     const b = bounds(o), p = 5 / s;
@@ -839,11 +910,24 @@ function listSVG(m) {
   });
   return g;
 }
-function renderList() {
-  const a = isAudio() && !roomEdit;
+function renderList() {   // 音控架設：設備清單放在畫面右邊，不佔場地圖的位置
+  const a = isAudio() && !roomEdit, g = $('#gear');
   $('#storeG').style.display = a ? 'none' : '';
-  $('#layList').innerHTML = a ? listSVG(mode()) : '';
+  $('#layList').innerHTML = '';
+  g.classList.toggle('hidden', !a);
+  if (!a) return;
+  if (!g.dataset.init) { g.dataset.init = 1; if (stage.clientWidth < 760) g.classList.add('fold'); }   // 手機先收起來，點標題打開
+  const m = mode(), rows = gearList(m), done = m.done || {}, nDone = rows.filter(r => done[r.key]).length;
+  g.innerHTML = `<div class="gh" data-fold><b>設備清單</b><span>${nDone}/${rows.length} · 點標題收合</span></div>` + rows.map(r =>
+    `<div class="gr${done[r.key] ? ' on' : ''}" data-row="${r.key}"><i></i>` +
+    (r.color ? `<svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${r.color}" stroke-width="4" stroke-linecap="round"${dsh(r, '7 5', '0.1 6')}/></svg>` : '') +
+    `<span class="nm">${esc(r.name)}</span><span class="ct">× ${r.n}</span></div>`).join('');
 }
+$('#gear').addEventListener('click', e => {
+  if (e.target.closest('[data-fold]')) { $('#gear').classList.toggle('fold'); return; }
+  const r = e.target.closest('[data-row]'); if (!r) return;
+  const m = mode(); snap(); m.done = m.done || {}; m.done[r.dataset.row] = !m.done[r.dataset.row]; save(); renderList();
+});
 function legendHTML() {
   return '<span class="lgd">' + Object.values(CABLE).map(k => `<span><svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${k.c}" stroke-width="4" stroke-linecap="round"${dsh(k, '7 5', '0.1 6')}/></svg>${k.n}</span>`).join('') + '</span>';
 }
@@ -884,6 +968,17 @@ function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixe
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const narrow = W / H < 1.25;
+  if (isAudio() && !roomEdit) {   // 音控架設：只看有設備的那一塊（右上角），放大好畫線
+    const its = items().filter(o => !isStored(o));
+    const e = its.length ? aabb(its) : {x0:ROOM.w - 700, y0:0, x1:ROOM.w, y1:400};
+    const b = {x0:Math.max(-20, e.x0 - 50), y0:Math.max(-40, e.y0 - 50), x1:Math.min(ROOM.w + 40, e.x1 + 50), y1:Math.min(ROOM.h + 40, e.y1 + 60)};
+    const side = W >= 760 ? 232 + 24 : 0, top = 70, pad = 14;
+    const s = Math.min((W - side - pad * 2) / (b.x1 - b.x0), (H - top - pad - (side ? 8 : 70)) / (b.y1 - b.y0), 2.2);
+    cam.s = s;
+    cam.tx = pad + (W - side - pad * 2 - (b.x1 - b.x0) * s) / 2 - b.x0 * s;
+    cam.ty = top - b.y0 * s;
+    camTouched = false; applyCam(); return;
+  }
   const b = narrow ? {x0:-20, y0:-NOOK.up - 30, x1:ROOM.w + NOOK.len + 16, y1:ROOM.h + 70} : {x0:-20, y0:-NOOK.up - 40, x1:STORE.x + STORE.w + 20, y1:ROOM.h + 70};
   const pad = 14, top = 54;
   const s = Math.min((W - pad * 2) / (b.x1 - b.x0), (H - top - pad - 8) / (b.y1 - b.y0));
@@ -933,7 +1028,7 @@ svg.addEventListener('pointerdown', e => {
   const hEl = e.target.closest('[data-h]');
   if (hEl && sel.size === 1) {
     const o = selObjs()[0];
-    drag = {type:hEl.dataset.h, o, orig:JSON.parse(JSON.stringify(o)), sp, moved:false};
+    drag = {type:hEl.dataset.h, o, orig:JSON.parse(JSON.stringify(o)), sp, moved:false, i:+(hEl.dataset.i || 0)};
     return;
   }
   const lr = e.target.closest('#layList [data-row]');
@@ -947,7 +1042,9 @@ svg.addEventListener('pointerdown', e => {
     let toggled = false;
     if (multi) { if (sel.has(id)) { ids.forEach(i => sel.delete(i)); toggled = true; } else ids.forEach(i => sel.add(i)); }
     else if (!sel.has(id)) sel = new Set(ids);
-    drag = {type:'move', id, sp, w, moved:false, toggled, multi, orig:selObjs().map(o => ({o, x:o.x, y:o.y}))};
+    const ob = obj(id);
+    if (ob && ob.t === 'path' && ob.cable && ob.straight && !multi && sel.size === 1) drag = {type:'seg', id, o:ob, orig:JSON.parse(JSON.stringify(ob)), sp, moved:false, i:segAt(ob, w)};   // 抓住線的哪裡就拉哪一段
+    else drag = {type:'move', id, sp, w, moved:false, toggled, multi, orig:selObjs().map(o => ({o, x:o.x, y:o.y}))};
     renderSel();
   } else {
     if (!(e.shiftKey || e.metaKey || pickMode)) sel.clear();
@@ -997,6 +1094,23 @@ svg.addEventListener('pointermove', e => {
     o.r = e.altKey ? norm(a) : norm(Math.round(a / 15) * 15);
     const dr = o.r - (drag.orig.r || 0);
     (drag.kids || []).forEach(k => { const [dx, dy] = rot(k.x - drag.orig.x, k.y - drag.orig.y, dr); k.c.x = Math.round(o.x + dx); k.c.y = Math.round(o.y + dy); k.c.r = norm(k.r + dr); });
+  } else if (drag.type === 'seg') {   // 整段平移；拉到頭尾那段時，接在設備上的線頭不動、自動多一個轉角
+    const o = drag.o, O = drag.orig, w0 = drag.w0 || (drag.w0 = toW(drag.sp));
+    if (!drag.bp) {
+      let bp = O.pts.map(v => [...v]), i = drag.i;
+      if (i === 0 && O.a) { bp.unshift([...bp[0]]); i++; }
+      if (i === bp.length - 2 && O.b) bp.push([...bp[bp.length - 1]]);
+      drag.bp = bp; drag.si = i;
+    }
+    const bp = drag.bp, i = drag.si, a = bp[i], b = bp[i + 1], dx = r5(w[0] - w0[0]), dy = r5(w[1] - w0[1]);
+    const hz = Math.abs(b[1] - a[1]) < 1, vt = Math.abs(b[0] - a[0]) < 1;
+    o.pts = bp.map((v, k) => k === i || k === i + 1 ? (hz ? [v[0], v[1] + dy] : vt ? [v[0] + dx, v[1]] : [v[0] + dx, v[1] + dy]) : [...v]);
+  } else if (drag.type === 'pe') {   // 拉線頭
+    const o = drag.o, O = drag.orig, i = drag.i === 0 ? 0 : O.pts.length - 1, k = i === 0 ? 'a' : 'b';
+    delete o[k]; delete o[k + 'o'];
+    const dv = o.cable && devAt(w), q = dv ? [r5(dv.x - o.x), r5(dv.y - o.y)] : [r5(w[0] - o.x), r5(w[1] - o.y)];
+    drag.dev = dv && !dv.k ? dv : null;
+    o.pts = moveEnd(O.pts, i, q, o.straight);
   } else if (drag.type === 'rs') {   // 拉右下角：角跟著手指走，對角不動
     const o = drag.o, O = drag.orig, w0 = drag.w0 || (drag.w0 = toW(drag.sp));
     const [dx, dy] = rot(w[0] - w0[0], w[1] - w0[1], -(O.r || 0));
@@ -1037,7 +1151,13 @@ function endPtr(e) {
   if (marq) { marq = null; renderSel(); return; }
   if (!drag) return;
   const d = drag; drag = null;
-  if (d.type === 'move' && !d.moved) {
+  if ((d.type === 'seg' || d.type === 'pe') && d.moved) {
+    const o = d.o;
+    if (o.straight) o.pts = tidyPts(o.pts);
+    if (d.type === 'pe' && d.dev) { const k = d.i === 0 ? 'a' : 'b'; o[k] = d.dev.id; o[k + 'o'] = [r5(d.dev.x) - d.dev.x, r5(d.dev.y) - d.dev.y]; }
+    renderItems();
+  }
+  if ((d.type === 'move' || d.type === 'seg') && !d.moved) {
     if (!d.toggled && !d.multi && sel.size > 1) sel = new Set(gids(d.id));
     const now = Date.now();
     if (lastTap.id === d.id && now - lastTap.t < 380) { lastTap = {id:null, t:0}; editText(obj(d.id)); }
@@ -1465,7 +1585,7 @@ $('#tabs').addEventListener('click', async e => {
     toast(`先複製「${from}」的排法，直接拖來改`);
     return;
   }
-  if (id !== S.cur) { S.cur = id; sel.clear(); drawMode = false; drawKind = null; save(); renderAll(); return; }
+  if (id !== S.cur) { const wasA = isAudio(); S.cur = id; sel.clear(); drawMode = false; drawKind = null; save(); renderAll(); if (wasA !== isAudio()) fit(); return; }
   const m = mode();
   const opts = [
     {icon:'text', label:'改名字', fn:async () => { const n = await ask('改名字', m.name); if (n) { snap(); m.name = n; save(); renderAll(); } }},
