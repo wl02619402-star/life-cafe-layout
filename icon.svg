@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 場地模擬：一間房間的平面圖，裡面一張桌子、兩台設備用一條線接起來 -->
+  <rect width="512" height="512" rx="112" fill="#F6F4EE"/>
+  <!-- 牆（左邊留入口） -->
+  <path d="M104 236V108H408V404H104V316" fill="none" stroke="#22211F" stroke-width="26" stroke-linejoin="miter" stroke-linecap="square"/>
+  <!-- 桌子 -->
+  <rect x="150" y="300" width="128" height="62" rx="10" fill="#D3AC7C" stroke="#7A5638" stroke-width="6"/>
+  <!-- 線：喇叭 → 音控台 -->
+  <path d="M190 196V254Q190 262 198 262H322Q330 262 330 254V194" fill="none" stroke="#2F6FD0" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 設備 -->
+  <rect x="152" y="152" width="76" height="52" rx="9" fill="#fff" stroke="#22211F" stroke-width="8"/>
+  <rect x="284" y="150" width="92" height="56" rx="9" fill="#fff" stroke="#22211F" stroke-width="8"/>
+  <path d="M302 178H358M302 192H340" stroke="#22211F" stroke-width="6" stroke-linecap="round" stroke-opacity=".55"/>
+  <circle cx="190" cy="178" r="11" fill="none" stroke="#22211F" stroke-width="6" stroke-opacity=".55"/>
+</svg>
