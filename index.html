@@ -500,7 +500,9 @@ function hhItems() {   // 場館本來就有的（網路資料）＋廠商 Patch
   for (let i = 0; i < 18; i++) add('hsu' + i, 'sub', 725 + (i - 8.5) * 72, 1045, {w:62, h:50});
   [250, 560, 890, 1200].forEach((x, i) => add('hff' + i, 'ff', x, 985));
   add('hsd1', 'side', 110, 760); add('hsd2', 'side', 110, 860); add('hsd3', 'side', 1340, 760); add('hsd4', 'side', 1340, 860);
-  add('hmx', 'monx', -110, 620, {w:130, h:64, label:'CL5 監聽台', sub:'右台'});
+  add('hm1r', 'rack', 1550, 500, {w:130, h:64, label:'M1 機櫃', sub:'RPio222'});
+  add('hmx', 'monx', 1550, 620, {w:130, h:64, label:'CL5 監聽台', sub:'Monitor'});
+  add('hm2r', 'rack', 1550, 740, {w:130, h:64, label:'M2 機櫃', sub:'RPio222'});
   // 接線盒（顏色對應旁邊的接線表）
   add('hsb1', 'sbox', 130, 160, {w:120, h:56, label:'RY1', sub:'Ch 1–16', color:box('RY1')});
   add('hsb4', 'sbox', 130, 640, {w:120, h:56, label:'16CH Box1', sub:'Ch 49–57', color:box('Box1')});
@@ -618,6 +620,12 @@ if (!S.audio4) {   // 音控架設的場地放大，重新排整齊（舊的排�
 }
 ['f12'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(defaultFixtures().find(f => f.id === id)); });
 S.fixtures.forEach(f => { if (f.id === 'f9' && f.fs === 26) f.fs = 34; if (f.id === 'f3' && f.fs === 16) f.fs = 20; });   // 字太小看不清楚
+}
+if (HH && !S.m12) {   // CL5 在畫面右邊，旁邊有 M1、M2 機櫃（舊存檔也一起改）
+  const its = S.modes[0].items, def = hhItems(), cl = its.find(o => o.id === 'hmx');
+  if (cl) Object.assign(cl, {x:1550, y:620, sub:'Monitor'});
+  ['hm1r', 'hm2r'].forEach(id => { if (!its.some(o => o.id === id)) its.push(def.find(o => o.id === id)); });
+  S.m12 = 1;
 }
 let sel = new Set();
 let roomEdit = false, drawMode = false;
