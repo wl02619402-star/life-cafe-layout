@@ -505,6 +505,11 @@ const PATCH = [   // 照廠商的 Patch 表：接線盒、位置、顏色、[RIO
   {id:'Box2', where:'舞台左・機櫃上', color:'#D9E8CF', x:1880, y:1460, title:'16CH Box2 → RY4-10～16', rows:[
     ['RY4-10',58,'WS17/violin1','教會 Sennheiser'],['RY4-11',59,'WS18/violin2','教會 Sennheiser'],['RY4-12',60,'WS19/cello1','教會 Sennheiser'],['RY4-13',61,'WS20/cello2','教會 Sennheiser'],
     ['RY4-14',62,'DrumBoy snare1','e904+TA80'],['RY4-15',63,'DrumBoy snare2','e904+TA80'],['RY4-16',64,'18" Tom','Tom mic +48v']]},
+  {id:'M2', where:'機櫃 M2・PM10 專用', color:'#F0B37A', x:1880, y:1790, title:'M2 · RY2-1～16', foot:'※ Track2 L 另外走 M1 RY6-4 → CL5 Omni In 4', rows:[
+    ['RY2-1','','PPT L',''],['RY2-2','','PPT R',''],['RY2-3','','Arena L',''],['RY2-4','','Arena R',''],['RY2-5','','BGM L',''],['RY2-6','','BGM R',''],
+    ['RY2-7','','F.Talk','sm58'],['RY2-8','','D.Talk','sm58'],['RY2-9','','Ambience1','451b +48v'],['RY2-10','','Ambience2','451b +48v'],
+    ['RY2-11','','Track2 L ※','interface 4i4'],['RY2-12','','Track2 R','interface 4i4'],['RY2-13','','T2 click','interface 4i4'],['RY2-14','','S.Talk','sm58'],
+    ['RY2-15','','（空）',''],['RY2-16','','（空）','']]},
 ];
 function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patch 表的接線盒與來源；線讓你自己接
   const it = [], add = (id, t, x, y, o = {}) => { const d = mk(id, t, x, y, 0, o); it.push(d); return d; };
@@ -514,9 +519,9 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   for (let i = 0; i < 18; i++) add('hsu' + i, 'sub', 725 + (i - 8.5) * 72, 1045, {w:62, h:50});
   [250, 560, 890, 1200].forEach((x, i) => add('hff' + i, 'ff', x, 985));
   add('hsd1', 'side', 110, 760); add('hsd2', 'side', 110, 860); add('hsd3', 'side', 1340, 760); add('hsd4', 'side', 1340, 860);
-  add('hm1r', 'rack', 1550, 500, {w:130, h:64, label:'M1 機櫃', sub:'RPio222'});
+  add('hm1r', 'rack', 1550, 500, {w:130, h:64, label:'M1 機櫃', sub:'RY1–4・RY6'});
   add('hmx', 'monx', 1550, 620, {w:130, h:64, label:'CL5 監聽台', sub:'Monitor'});
-  add('hm2r', 'rack', 1550, 740, {w:130, h:64, label:'M2 機櫃', sub:'RPio222'});
+  add('hm2r', 'rack', 1550, 740, {w:130, h:64, label:'M2 機櫃', sub:'RY2（PM10）'});
   // 接線盒（顏色對應旁邊的接線表）
   add('hsb1', 'sbox', 130, 160, {w:120, h:56, label:'RY1', sub:'Ch 1–16', color:box('RY1')});
   add('hsb4', 'sbox', 130, 640, {w:120, h:56, label:'16CH Box1', sub:'Ch 49–57', color:box('Box1')});
@@ -548,7 +553,7 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   [340, 600, 850, 1110].forEach((x, i) => add('hmo' + i, 'mon', x, 920));
   // 接線表
   PATCH.forEach(p => it.push(mk('hp' + p.id, 'patch', p.x, p.y + (p.rows.length * 30 + 58) / 2 - 150, 0,
-    {w:470, h:p.rows.length * 30 + 66, title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows})));
+    {w:470, h:p.rows.length * 30 + 66 + (p.foot ? 34 : 0), title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows, foot:p.foot})));
   // 音控區（觀眾席後方中間）
   add('hft', 'table', 725, 1900, {w:420, h:100});
   add('hb1', 'booth', 725, 1900, {w:120, h:50, label:'PM10', sub:'FOH'}); add('hlp', 'laptop', 585, 1900); add('hrx', 'rx', 875, 1900);
@@ -562,7 +567,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -640,6 +645,15 @@ if (HH && !S.m12) {   // CL5 在畫面右邊，旁邊有 M1、M2 機櫃（舊存
   if (cl) Object.assign(cl, {x:1550, y:620, sub:'Monitor'});
   ['hm1r', 'hm2r'].forEach(id => { if (!its.some(o => o.id === id)) its.push(def.find(o => o.id === id)); });
   S.m12 = 1;
+}
+if (HH && !S.m2p) {   // 加上 M2 的接線表、更新 M1／M2 機櫃上的字
+  S.modes.forEach(m => {
+    if (!m.builtin) return;
+    const def = S.hk2 ? hhItems() : hhItems0();
+    if (!m.items.some(o => o.id === 'hpM2')) m.items.push(def.find(o => o.id === 'hpM2'));
+    ['hm1r', 'hm2r'].forEach(id => { const o = m.items.find(x => x.id === id), d = def.find(x => x.id === id); if (o && o.sub === 'RPio222') o.sub = d.sub; });
+  });
+  S.m2p = 1;
 }
 if (HH && !S.hk2) {   // 場地放大兩倍：你擺好的東西照比例搬過去，設備大小不變
   S.modes.forEach(m => { m.items = m.items.map(o => hhMap(o)); });
@@ -1019,7 +1033,8 @@ function itemBody(o) {
         `<path d="M${L} ${top + 10}a10 10 0 0 1 10 -10H${-L - 10}a10 10 0 0 1 10 10V${top + 52}H${L}Z" fill="${o.color}"/>` +
         `<path d="M${L} ${top + 52}H${-L}" stroke="${C.ink}" stroke-width="1.6"/>` +
         `<text x="${L + 14}" y="${top + 34}" font-size="22" font-weight="700" fill="${C.ink}" ${F}>${esc(o.title)}</text>` +
-        `<text x="${-L - 14}" y="${top + 34}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}</text>` + rows;
+        `<text x="${-L - 14}" y="${top + 34}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}</text>` + rows +
+        (o.foot ? `<text x="${L + 14}" y="${h / 2 - 14}" font-size="16" fill="${C.ink2}" ${F}>${esc(o.foot)}</text>` : '');
     }
     case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.ink2)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
@@ -1067,7 +1082,7 @@ function baseSVG(withStore) {
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
 const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
-const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.foot, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
 function renderItems() {
   if (isAudio()) { syncCables(items()); placeLabels(items()); }
   const seen = new Set();
