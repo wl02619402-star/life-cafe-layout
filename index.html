@@ -757,6 +757,12 @@ function renderSel() {
   const lay = $('#laySel'), s = cam.s, list = selObjs();
   let h = '';
   for (const o of list) {
+    if (o.t === 'path') {   // 線只描線本身，不框一大塊
+      const d = o.straight ? rounded(o.pts, o.cable ? 18 : 26) : smooth(o.pts);
+      h += `<g transform="translate(${o.x},${o.y})"><path d="${d}" fill="none" stroke="${C.hl}" stroke-opacity=".45" stroke-width="${16 / s}" stroke-linecap="round" stroke-linejoin="round"/>` +
+        [o.pts[0], o.pts[o.pts.length - 1]].map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="${9 / s}" fill="#fff" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`).join('') + '</g>';
+      continue;
+    }
     const b = bounds(o), p = 5 / s;
     h += `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})"><rect x="${b.x0 - p}" y="${b.y0 - p}" width="${b.x1 - b.x0 + 2 * p}" height="${b.y1 - b.y0 + 2 * p}" rx="${6 / s}" fill="${C.hl}" fill-opacity=".1" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
   }
