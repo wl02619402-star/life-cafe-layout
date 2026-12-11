@@ -505,10 +505,10 @@ const PATCH = [   // 照廠商的 Patch 表：接線盒、位置、顏色、[RIO
   {id:'Box2', where:'舞台左・機櫃上', color:'#D9E8CF', x:1880, y:1460, title:'16CH Box2 → RY4-10～16', rows:[
     ['RY4-10',58,'WS17/violin1','教會 Sennheiser'],['RY4-11',59,'WS18/violin2','教會 Sennheiser'],['RY4-12',60,'WS19/cello1','教會 Sennheiser'],['RY4-13',61,'WS20/cello2','教會 Sennheiser'],
     ['RY4-14',62,'DrumBoy snare1','e904+TA80'],['RY4-15',63,'DrumBoy snare2','e904+TA80'],['RY4-16',64,'18" Tom','Tom mic +48v']]},
-  {id:'M2', where:'機櫃 M2・PM10 專用', color:'#F0B37A', x:1880, y:1790, title:'M2 · RY2-1～16', foot:'※ Track2 L 另外走 M1 RY6-4 → CL5 Omni In 4', rows:[
+  {id:'M2', where:'機櫃 M2・PM10 專用', color:'#F0B37A', x:1880, y:1790, title:'M2 · RY2-1～16', foot:'※ 另外經 M1 RY6-2～6 送到 CL5 Omni In 2～6', rows:[
     ['RY2-1','','PPT L',''],['RY2-2','','PPT R',''],['RY2-3','','Arena L',''],['RY2-4','','Arena R',''],['RY2-5','','BGM L',''],['RY2-6','','BGM R',''],
-    ['RY2-7','','F.Talk','sm58'],['RY2-8','','D.Talk','sm58'],['RY2-9','','Ambience1','451b +48v'],['RY2-10','','Ambience2','451b +48v'],
-    ['RY2-11','','Track2 L ※','interface 4i4'],['RY2-12','','Track2 R','interface 4i4'],['RY2-13','','T2 click','interface 4i4'],['RY2-14','','S.Talk','sm58'],
+    ['RY2-7','','F.Talk ※','sm58'],['RY2-8','','D.Talk ※','sm58'],['RY2-9','','Ambience1','451b +48v'],['RY2-10','','Ambience2','451b +48v'],
+    ['RY2-11','','Track2 L ※','interface 4i4'],['RY2-12','','Track2 R ※','interface 4i4'],['RY2-13','','T2 click ※','interface 4i4'],['RY2-14','','S.Talk','sm58'],
     ['RY2-15','','（空）',''],['RY2-16','','（空）','']]},
 ];
 function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patch 表的接線盒與來源；線讓你自己接
@@ -567,7 +567,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -654,6 +654,11 @@ if (HH && !S.m2p) {   // 加上 M2 的接線表、更新 M1／M2 機櫃上的字
     ['hm1r', 'hm2r'].forEach(id => { const o = m.items.find(x => x.id === id), d = def.find(x => x.id === id); if (o && o.sub === 'RPio222') o.sub = d.sub; });
   });
   S.m2p = 1;
+}
+if (HH && !S.m2f) {   // 更正 M2 表：Talk、Track2、T2 click 都經 M1 RY6 送 CL5（照設備組總檔案的 FOH／Mon 表）
+  const d = hhItems0().find(o => o.id === 'hpM2');
+  S.modes.forEach(m => { const c = m.items.find(o => o.id === 'hpM2'); if (c) { c.rows = d.rows; c.foot = d.foot; } });
+  S.m2f = 1;
 }
 if (HH && !S.hk2) {   // 場地放大兩倍：你擺好的東西照比例搬過去，設備大小不變
   S.modes.forEach(m => { m.items = m.items.map(o => hhMap(o)); });
