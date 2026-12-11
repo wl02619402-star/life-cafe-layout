@@ -603,17 +603,32 @@ function cableSVG(o) {
     `<path d="${d}" fill="none" stroke="${k.c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${k.dash ? ` stroke-dasharray="${k.dash}"` : ''}/>` +
     dot(p[0]) + dot(p[n - 1]) + tag;
 }
-function snapEnds(pts) {   // 線頭碰到設備，就接到設備中間，並記住接在哪台
+function devAt(q) {   // 手指附近的設備（越近越優先；手機上縮小時範圍會放大）
+  const tol = Math.max(24, 26 / cam.s);
   const devs = [...items().filter(o => !isStored(o) && LAYER[o.t] === 'lEq'), ...S.fixtures.filter(f => f.k !== 'label')];
-  const hit = q => { let best = null, bd = 1e9; devs.forEach(o => { const b = aabb([o]); if (q[0] > b.x0 - 24 && q[0] < b.x1 + 24 && q[1] > b.y0 - 24 && q[1] < b.y1 + 24) { const dd = Math.hypot(q[0] - o.x, q[1] - o.y); if (dd < bd) { bd = dd; best = o; } } }); return best; };
-  const p = pts.map(q => [...q]), ends = {};
-  [[0, 1, 'a'], [p.length - 1, p.length - 2, 'b']].forEach(([i, j, k]) => {
-    const o = hit(p[i]); if (!o) return;
-    const dx = p[j][0] - p[i][0], dy = p[j][1] - p[i][1];
-    p[i] = [r5(o.x), r5(o.y)];
-    if (p.length > 2) { if (Math.abs(dx) > Math.abs(dy)) p[j][1] = p[i][1]; else p[j][0] = p[i][0]; }
-    if (!o.k) { ends[k] = o.id; ends[k + 'o'] = [0, 0]; }
+  let best = null, bd = 1e9;
+  devs.forEach(o => {
+    const b = aabb([o]), dx = Math.max(b.x0 - q[0], 0, q[0] - b.x1), dy = Math.max(b.y0 - q[1], 0, q[1] - b.y1), dd = Math.hypot(dx, dy);
+    if (dd <= tol && (dd < bd || (dd === bd && Math.hypot(q[0] - o.x, q[1] - o.y) < Math.hypot(q[0] - best.x, q[1] - best.y)))) { bd = dd; best = o; }
   });
+  return best;
+}
+function cableFromDraft(raw) {   // 從 A 拉到 B：兩頭接到設備（沒碰到設備就停在手指放開的地方），中間走直角
+  const A = devAt(raw[0]), B = devAt(raw[raw.length - 1]);
+  const s0 = A ? [r5(A.x), r5(A.y)] : raw[0].map(r5), e0 = B ? [r5(B.x), r5(B.y)] : raw[raw.length - 1].map(r5);
+  let p = straighten(raw);
+  if (p.length <= 3) {   // 一個轉角以內：照一開始拉的方向決定先橫還是先直
+    const f = raw.find(q => Math.hypot(q[0] - raw[0][0], q[1] - raw[0][1]) > 30) || raw[raw.length - 1];
+    const horiz = Math.abs(f[0] - raw[0][0]) >= Math.abs(f[1] - raw[0][1]);
+    if (Math.abs(s0[0] - e0[0]) < 12 || Math.abs(s0[1] - e0[1]) < 12) p = [s0, e0];
+    else p = horiz ? [s0, [e0[0], s0[1]], e0] : [s0, [s0[0], e0[1]], e0];
+  } else {   // 好幾個轉角：保留你拉的形狀，只把兩頭接好
+    const fix = (i, j, q) => { const hz = Math.abs(p[j][1] - p[i][1]) <= Math.abs(p[j][0] - p[i][0]); p[i] = q; if (hz) p[j][1] = q[1]; else p[j][0] = q[0]; };
+    fix(0, 1, s0); fix(p.length - 1, p.length - 2, e0);
+  }
+  const ends = {};
+  if (A && !A.k) { ends.a = A.id; ends.ao = [0, 0]; }
+  if (B && !B.k && B !== A) { ends.b = B.id; ends.bo = [0, 0]; }
   return {pts:p, ...ends};
 }
 function syncCables(list) {   // 設備搬走，接在上面的線頭跟著走
@@ -784,6 +799,11 @@ function renderSel() {
     }
     h += '</g>';
   }
+  if (drag && drag.type === 'rs' && drag.o && drag.o.t !== 'text') {
+    const o = drag.o, sz = size(o), b = aabb([o]), fs = 15 / s;
+    const t = `${Math.round(o.w || sz.w)} × ${Math.round(o.h || sz.h)} 公分`, tw = t.length * fs * 0.62 + 16 / s;
+    h += `<g transform="translate(${b.x1 + 10 / s},${b.y1 + 10 / s})"><rect width="${tw}" height="${fs * 1.8}" rx="${6 / s}" fill="${C.ink}"/><text x="${8 / s}" y="${fs * 1.25}" font-size="${fs}" fill="#fff" font-family="-apple-system,'PingFang TC',sans-serif">${t}</text></g>`;
+  }
   if (marq) {
     const x = Math.min(marq.a[0], marq.b[0]), y = Math.min(marq.a[1], marq.b[1]);
     h += `<rect x="${x}" y="${y}" width="${Math.abs(marq.a[0] - marq.b[0])}" height="${Math.abs(marq.a[1] - marq.b[1])}" fill="${C.hl}" fill-opacity=".08" stroke="${C.hl}" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
@@ -849,7 +869,8 @@ function renderAll() {
   $('#bnRoom').classList.toggle('hidden', !roomEdit); $('#bRoom').classList.toggle('on', roomEdit); $('#bRoom').textContent = roomEdit ? '改好了' : '改場地';
   $('#bnDraw').classList.toggle('hidden', !drawMode);
   $('#bnDraw').style.background = drawMode && drawKind ? CABLE[drawKind].c : '';
-  $('#bnDrawT').textContent = drawKind ? `從一台設備畫到另一台，放開就接好「${CABLE[drawKind].n}」` : '用手指在場地上畫出動線，放開就完成';
+  $('#bnDrawT').textContent = drawKind ? `從一台設備拉到另一台就接好「${CABLE[drawKind].n}」，可以一直接` : '用手指在場地上畫出動線，放開就完成';
+  $('#bDrawX').textContent = drawKind ? '完成' : '取消';
   svg.classList.toggle('drawing', drawMode);
   renderFx(); renderItems(); renderSel(); renderStats(); renderList(); renderTabs(); renderTray(); syncUndo();
 }
@@ -948,7 +969,7 @@ svg.addEventListener('pointermove', e => {
   const w = toW(sp);
   if (draft) {
     const l = draft[draft.length - 1];
-    if (Math.hypot(w[0] - l[0], w[1] - l[1]) > 6) { draft.push(w.map(Math.round)); const dc = drawKind ? CABLE[drawKind].c : C.red, dd = drawKind ? (CABLE[drawKind].dash || 'none') : '16 11'; $('#layDraft').innerHTML = `<path d="${smooth(draft)}" fill="none" stroke="${dc}" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/><path d="${rounded(straighten(draft))}" fill="none" stroke="${dc}" stroke-width="${drawKind ? 5 : 4}" stroke-dasharray="${dd}" stroke-linecap="round"/>`; }
+    if (Math.hypot(w[0] - l[0], w[1] - l[1]) > 6) { draft.push(w.map(Math.round)); const dc = drawKind ? CABLE[drawKind].c : C.red, dd = drawKind ? (CABLE[drawKind].dash || 'none') : '16 11'; $('#layDraft').innerHTML = `<path d="${smooth(draft)}" fill="none" stroke="${dc}" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/><path d="${rounded(drawKind ? cableFromDraft(draft).pts : straighten(draft))}" fill="none" stroke="${dc}" stroke-width="${drawKind ? 5 : 4}" stroke-dasharray="${dd}" stroke-linecap="round"/>`; }
     return;
   }
   if (marq) {
@@ -976,10 +997,17 @@ svg.addEventListener('pointermove', e => {
     o.r = e.altKey ? norm(a) : norm(Math.round(a / 15) * 15);
     const dr = o.r - (drag.orig.r || 0);
     (drag.kids || []).forEach(k => { const [dx, dy] = rot(k.x - drag.orig.x, k.y - drag.orig.y, dr); k.c.x = Math.round(o.x + dx); k.c.y = Math.round(o.y + dy); k.c.r = norm(k.r + dr); });
-  } else if (drag.type === 'rs') {
-    const o = drag.o, [lx, ly] = rot(w[0] - o.x, w[1] - o.y, -(o.r || 0));
-    if (o.t === 'text') o.fs = clamp(Math.round(Math.abs(ly) * 2 / 1.35), 12, 120);
-    else { o.w = Math.max(20, r5(Math.abs(lx) * 2 - 10)); o.h = Math.max(20, r5(Math.abs(ly) * 2 - 10)); }
+  } else if (drag.type === 'rs') {   // 拉右下角：角跟著手指走，對角不動
+    const o = drag.o, O = drag.orig, w0 = drag.w0 || (drag.w0 = toW(drag.sp));
+    const [dx, dy] = rot(w[0] - w0[0], w[1] - w0[1], -(O.r || 0));
+    if (o.t === 'text') o.fs = clamp(Math.round(O.fs * (1 + dy / Math.max(20, (bounds(O).y1 - bounds(O).y0)))), 12, 120);
+    else {
+      const b = bounds(O), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      const nw = Math.max(20, Math.round((bw + dx) / 5) * 5), nh = Math.max(20, Math.round((bh + dy) / 5) * 5);
+      o.w = nw; o.h = nh;
+      const [sx, sy] = rot((nw - bw) / 2, (nh - bh) / 2, O.r || 0);
+      o.x = Math.round(O.x + sx); o.y = Math.round(O.y + sy);
+    }
   }
   roomEdit ? renderFx() : renderItems();
   renderSel();
@@ -993,11 +1021,15 @@ function endPtr(e) {
   ptrs.delete(e.pointerId);
   if (pinch) { if (ptrs.size < 2) pinch = null; return; }
   if (draft) {
-    if (draft.length > 3 && e.type !== 'pointercancel') {
-      let pts = straighten(draft), ends = {};
-      if (drawKind) ({pts, ...ends} = snapEnds(pts));
+    if (draft.length > (drawKind ? 1 : 3) && e.type !== 'pointercancel') {
       snap();
-      const o = mk(uid(), 'path', 0, 0, 0, drawKind ? {pts, label:'', straight:1, cable:drawKind, ...ends} : {pts, label:'', straight:1});
+      if (drawKind) {
+        const {pts, ...ends} = cableFromDraft(draft);
+        items().push(mk(uid(), 'path', 0, 0, 0, {pts, label:'', straight:1, cable:drawKind, ...ends}));
+        save(); draft = null; $('#layDraft').innerHTML = ''; renderAll();   // 線可以一直畫，畫完按「完成」
+        toast(`接好一條${CABLE[drawKind].n}，可以繼續畫下一條`); return;
+      }
+      const o = mk(uid(), 'path', 0, 0, 0, {pts:straighten(draft), label:'', straight:1});
       items().push(o); sel = new Set([o.id]); save();
     }
     draft = null; $('#layDraft').innerHTML = ''; drawMode = false; drawKind = null; renderAll(); return;
