@@ -1359,8 +1359,10 @@ $('#gear').addEventListener('click', e => {
   const r = e.target.closest('[data-row]'); if (!r) return;
   const m = mode(); snap(); m.done = m.done || {}; m.done[r.dataset.row] = !m.done[r.dataset.row]; save(); renderList();
 });
+// 線種說明只列這張圖真的有用到的線
+const usedCables = () => { const u = new Set(items().filter(o => o.t === 'path' && o.cable && !isStored(o)).map(o => o.cable)); return Object.keys(CABLE).filter(k => u.has(k)).map(k => CABLE[k]); };
 function legendHTML() {
-  return '<span class="lgd">' + Object.values(CABLE).map(k => `<span><svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${k.c}" stroke-width="4" stroke-linecap="round"${dsh(k, '7 5', '0.1 6')}/></svg>${k.n}</span>`).join('') + '</span>';
+  return '<span class="lgd">' + usedCables().map(k => `<span><svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${k.c}" stroke-width="4" stroke-linecap="round"${dsh(k, '7 5', '0.1 6')}/></svg>${k.n}</span>`).join('') + '</span>';
 }
 function renderStats() {
   if (isAudio()) { $('#stats').innerHTML = legendHTML(); return; }
@@ -2260,7 +2262,7 @@ async function exportPNG() {
       its.filter(o => layerOf(o) === L).sort((a, b) => !!a.note - !!b.note).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') +
     `<text class="hand" x="${A ? E.x0 : 0}" y="${top + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="${A ? E.x0 : 0}" y="${top + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>` +
-    (A ? Object.values(CABLE).map((k, i) => `<g transform="translate(${E.x0 + i * 210},${top + 120})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${dsh(k, '14 9', '0.1 12')}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
+    (A ? usedCables().map((k, i) => `<g transform="translate(${E.x0 + i * 210},${top + 120})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${dsh(k, '14 9', '0.1 12')}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
