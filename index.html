@@ -296,7 +296,8 @@ const ROOMX = HH ? ROOM.w + 750 : 1530 + DX + NX;        // x 超過這條線＝
 const BUMP = {x0:608 + DX, x1:875 + DX, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
 const DOOR = {y0:205, y1:395};                 // 左牆入口
 // 從入口下緣繞一圈回到入口上緣，中間留缺口
-const WALL = HH ? [[0, STAGE.d], [0, 0], [ROOM.w, 0], [ROOM.w, STAGE.d]] : [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],
+const WING = {x1:ROOM.w + 280, y0:860, y1:1360};   // 宏匯：舞台左側（右台音控 CL5、M1、M2 所在）也畫成舞台的一部分
+const WALL = HH ? [[0, STAGE.d], [0, 0], [ROOM.w, 0], [ROOM.w, WING.y0], [WING.x1, WING.y0], [WING.x1, WING.y1], [ROOM.w, WING.y1], [ROOM.w, STAGE.d]] : [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],
   [ROOM.w,NOOK.o1],[ROOM.w + NOOK.len,NOOK.o1],[ROOM.w + NOOK.len,-NOOK.up],[ROOM.w + NOOK.len - NOOK.w,-NOOK.up],[ROOM.w + NOOK.len - NOOK.w,NOOK.o0],[ROOM.w,NOOK.o0],
   [ROOM.w,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
 const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
