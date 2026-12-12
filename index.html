@@ -163,6 +163,23 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
 }
 .dlg .fl{display:block;font-size:13px;color:#7A7468;margin:12px 0 5px;text-align:left}
 .dlg .fl:first-of-type{margin-top:4px}
+/* 文字：直接在圖上打字 */
+body.editing #laySel,body.editing #ctx{display:none}
+#ted{position:absolute;z-index:25;transform:translate(-50%,-50%);white-space:pre;outline:none;line-height:1.3;text-align:center;
+  min-width:1em;padding:0 .15em;border-radius:6px;box-shadow:0 0 0 2px var(--hl),0 0 0 6px #F2A93B33;background:#FFFEFBE6;
+  -webkit-user-select:text;user-select:text;caret-color:var(--hl)}
+#tbar{position:absolute;z-index:26;display:flex;align-items:center;gap:2px;background:var(--ink);color:#fff;border-radius:14px;padding:5px;
+  box-shadow:0 8px 24px #0003;transform:translateX(-50%);white-space:nowrap}
+#tbar button{height:40px;min-width:40px;border-radius:10px;display:grid;place-items:center;font-size:15px;color:#fff;padding:0 8px}
+#tbar button:active{background:#ffffff22}
+#tbar button.on{background:#ffffff2e}
+#tbar .sw{min-width:34px;padding:0}
+#tbar .sw i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:0 0 0 2px #ffffff55}
+#tbar .sw.on i{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink),0 0 0 5px #fff}
+#tbar .sep{width:1px;height:24px;background:#ffffff33;margin:0 4px}
+#tbar .fz{font-variant-numeric:tabular-nums;min-width:30px;text-align:center;font-size:13px;color:#ffffffb0}
+#tbar .ok{background:var(--hl);color:var(--ink);font-weight:600;margin-left:4px}
+@media (max-width:620px){#tbar button{min-width:34px;height:38px;padding:0 5px}#tbar .sw{min-width:30px}#tbar .sw i{width:20px;height:20px}#tbar .sep{margin:0 2px}}
 .dlg.wide{width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column}
 .dlg.wide .pbody{overflow:auto;margin:0 -24px;padding:0 24px;-webkit-overflow-scrolling:touch}
 .dlg .two{display:flex;gap:8px}.dlg .two>div{flex:1;min-width:0}
@@ -714,9 +731,10 @@ function bounds(o) {   // 物件自己的座標系統（未旋轉）中的範圍
     const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]);
     return {x0:Math.min(...xs) - 10, y0:Math.min(...ys) - 10, x1:Math.max(...xs) + 10, y1:Math.max(...ys) + 10};
   }
-  if (o.t === 'text') { const fs = o.fs || 28; return box(Math.max(fs, [...o.text].length * fs) + 10, fs * 1.35); }
+  if (o.t === 'text') { const fs = o.fs || 28; return box(Math.max(fs, textW(o.text, fs) * (o.b ? 1.06 : 1)) + 10, fs * 1.35); }
   return box(o.w || T[o.t].w, o.h || T[o.t].h);
 }
+function textW(t, fs) { let n = 0; for (const c of t) n += /[\u0000-\u024f]/.test(c) ? (/[A-Z0-9MW]/.test(c) ? 0.66 : 0.55) : 1; return n * fs; }   // 中文一格、英數大約半格
 function box(w, h) { return {x0:-w / 2, y0:-h / 2, x1:w / 2, y1:h / 2}; }
 function size(o) { const b = bounds(o); return {w:b.x1 - b.x0, h:b.y1 - b.y0}; }
 function rot(px, py, deg) { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [px * c - py * s, px * s + py * c]; }
@@ -1053,7 +1071,9 @@ function itemBody(o) {
     }
     case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.ink2)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
-    case 'text': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>${label(o.text, o.fs || 28, C.ink)}`;
+    case 'text': { const fs = o.fs || 28;
+      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>` +
+        `<text ${o.ff === 'sans' ? `font-family="-apple-system,'PingFang TC',sans-serif"` : 'class="hand"'} font-size="${fs}" fill="${o.color || C.ink}"${o.b ? ' font-weight="700"' : ''} text-anchor="middle" y="${fs * 0.35}">${esc(o.text)}</text>`; }
     case 'path': return pathSVG(o);
   }
   return '';
@@ -1097,7 +1117,7 @@ function baseSVG(withStore) {
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
 const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
-const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.foot, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.foot, o.b, o.ff, o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
 function renderItems() {
   if (isAudio()) { syncCables(items()); placeLabels(items()); }
   const seen = new Set();
@@ -1157,7 +1177,7 @@ function renderSel() {
       continue;
     }
     const b = bounds(o), p = 5 / s;
-    h += `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})"><rect x="${b.x0 - p}" y="${b.y0 - p}" width="${b.x1 - b.x0 + 2 * p}" height="${b.y1 - b.y0 + 2 * p}" rx="${6 / s}" fill="${C.hl}" fill-opacity=".1" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></g>`;
+    h += `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})"><rect x="${b.x0 - p}" y="${b.y0 - p}" width="${b.x1 - b.x0 + 2 * p}" height="${b.y1 - b.y0 + 2 * p}" rx="${6 / s}" fill="${C.hl}" fill-opacity=".1" stroke="${C.hl}" stroke-width="2.5" vector-effect="non-scaling-stroke" pointer-events="none"/></g>`;
   }
   if (list.length === 1 && !drag) {
     const o = list[0], b = bounds(o), p = 5 / s, hs = 11 / s;
@@ -1277,7 +1297,7 @@ function renderAll() {
    ========================================================= */
 const cam = {s:1, tx:0, ty:0};
 let camTouched = false;
-function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); }
+function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); }
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const narrow = W / H < 1.25;
@@ -1838,7 +1858,7 @@ function newObj(key, x, y) {
     const d = trayDefs().find(d => d.key === key).o;
     const f = JSON.parse(JSON.stringify(d)); f.id = 'f' + uid(); f.x = x; f.y = y; return f;
   }
-  if (key === 'text') return mk(uid(), 'text', x, y, 0, {text:'文字', fs:30});
+  if (key === 'text') return mk(uid(), 'text', x, y, 0, {text:'文字', fs:40, fresh:1});
   if (key === 'table' && isAudio()) return mk(uid(), 'table', x, y, 0, {w:70, h:70});
   return mk(uid(), key, x, y, key === 'long' ? 0 : 0);
 }
@@ -2108,6 +2128,83 @@ async function editPatch(o) {   // 接線表：標題、位置、每一行都能
   o.h = patchH(o);
   save(); renderAll();
 }
+const TCOL = ['#22211F', '#D2402F', '#2F6FD0', '#2E8B57', '#E08A1E', '#8F897D'];
+let ted = null;   // 正在圖上打字的文字
+function inlineText(o) {
+  if (ted) ted.done();
+  const node = world.querySelector(`[data-id="${o.id}"]`), before = JSON.stringify(S), fresh = !!o.fresh;
+  delete o.fresh;
+  if ((o.fs || 28) * cam.s < 22) {   // 整個場地看的時候字太小，先把鏡頭拉近到字好打的大小
+    const W = stage.clientWidth, H = stage.clientHeight;
+    cam.s = clamp(Math.min(28 / (o.fs || 28), (W - 48) / (textW(o.text, o.fs || 28) + 40)), 0.12, 5); cam.tx = W / 2 - o.x * cam.s; cam.ty = H * 0.42 - o.y * cam.s; camTouched = true; applyCam();
+  }
+  const ed = document.createElement('div'), bar = document.createElement('div');
+  ed.id = 'ted'; ed.contentEditable = 'plaintext-only'; ed.spellcheck = false; ed.textContent = o.text;
+  if (ed.contentEditable !== 'plaintext-only') ed.contentEditable = 'true';
+  bar.id = 'tbar';
+  const host = $('#stage'); host.append(ed, bar); document.body.classList.add('editing');
+  if (node) node.style.opacity = 0;
+  const place = () => {
+    const [sx, sy] = toS([o.x, o.y]), fs = (o.fs || 28) * cam.s;
+    Object.assign(ed.style, {left:sx + 'px', top:sy + 'px', fontSize:fs + 'px', color:o.color || C.ink, fontWeight:o.b ? 700 : 400,
+      fontFamily:o.ff === 'sans' ? "-apple-system,'PingFang TC',sans-serif" : 'Iansui,"Kaiti TC","BiauKai",cursive'});
+    const r = ed.getBoundingClientRect(), hr = host.getBoundingClientRect(), bw = bar.offsetWidth;
+    const above = r.top - hr.top - 62 > 4;
+    bar.style.left = clamp(sx, bw / 2 + 8, host.clientWidth - bw / 2 - 8) + 'px';
+    bar.style.top = (above ? r.top - hr.top - 62 : r.bottom - hr.top + 12) + 'px';
+  };
+  const drawBar = () => {
+    const c = o.color || C.ink;
+    bar.innerHTML = TCOL.map(k => `<button class="sw${k === c ? ' on' : ''}" data-c="${k}" aria-label="顏色"><i style="background:${k}"></i></button>`).join('') +
+      `<span class="sep"></span><button data-a="b" class="${o.b ? 'on' : ''}" aria-label="粗體" style="font-weight:800">B</button>` +
+      `<button data-a="ff" aria-label="字體">${o.ff === 'sans' ? '黑體' : '手寫'}</button>` +
+      `<span class="sep"></span><button data-a="m" aria-label="縮小字" style="font-size:13px">A−</button><span class="fz">${o.fs || 28}</span><button data-a="p" aria-label="放大字" style="font-size:19px">A+</button>` +
+      `<button class="ok" data-a="ok">完成</button>`;
+    place();
+  };
+  const STEP = [12, 16, 20, 24, 28, 32, 40, 48, 60, 72, 90, 110, 140, 180];
+  bar.addEventListener('pointerdown', e => e.preventDefault());   // 按工具不會讓打字的地方失去焦點
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.c) o.color = b.dataset.c === C.ink ? undefined : b.dataset.c;
+    const a = b.dataset.a, f = o.fs || 28;
+    if (a === 'b') o.b = o.b ? undefined : 1;
+    if (a === 'ff') o.ff = o.ff === 'sans' ? undefined : 'sans';
+    if (a === 'p') o.fs = STEP.find(v => v > f) || f;
+    if (a === 'm') o.fs = [...STEP].reverse().find(v => v < f) || f;
+    if (a === 'ok') return done();
+    ['color', 'b', 'ff'].forEach(k => { if (o[k] === undefined) delete o[k]; });
+    drawBar(); ed.focus();
+  });
+  ed.addEventListener('input', place);
+  ed.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done(); }
+    if (e.key === 'Escape') { e.preventDefault(); done(true); }
+    e.stopPropagation();
+  });
+  const outside = e => { if (!ed.contains(e.target) && !bar.contains(e.target)) done(); };
+  setTimeout(() => window.addEventListener('pointerdown', outside, true));
+  function done(cancel) {
+    if (ted !== api) return;
+    ted = null;
+    window.removeEventListener('pointerdown', outside, true);
+    const t = ed.innerText.replace(/\n+/g, ' ').trim();
+    ed.remove(); bar.remove(); document.body.classList.remove('editing');
+    if (node) node.style.opacity = '';
+    if (cancel) { S = JSON.parse(before); renderAll(); return; }
+    if (!t) { const pool = items(), i = pool.indexOf(o); if (i >= 0) pool.splice(i, 1); sel.delete(o.id); }
+    else o.text = t;
+    if (JSON.stringify(S) !== before) { undoS.push(before); if (undoS.length > 60) undoS.shift(); redoS.length = 0; save(); }
+    renderAll();
+  }
+  const api = {done, place};
+  ted = api;
+  drawBar();
+  ed.focus();
+  const r = document.createRange(); r.selectNodeContents(ed);
+  if (!fresh && o.text !== '文字') r.collapse(false);   // 新的：整段選起來，直接打字就取代
+  const g = getSelection(); g.removeAllRanges(); g.addRange(r);
+}
 function confirmBox(title, msg, ok, danger) {
   return dialog(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="row"><button class="btn sec" data-x>取消</button><button class="btn ${danger ? 'del' : 'pri'}" data-ok>${esc(ok)}</button></div>`, () => true);
 }
@@ -2115,6 +2212,7 @@ async function editText(o) {
   if (!o) return;
   if (canLabel(o)) return editLabel(o);
   if (o.t === 'patch') return editPatch(o);
+  if (o.t === 'text') return inlineText(o);
   if (!(o.t === 'text' || o.t === 'path' || o.k)) return;
   const cur = o.t === 'text' ? o.text : o.label;
   const v = await ask(o.t === 'path' ? '動線旁邊要寫什麼？' : '要寫什麼？', cur || '', o.t === 'path' ? '例如：拿食物動線' : '');
