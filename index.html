@@ -163,6 +163,16 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
 }
 .dlg .fl{display:block;font-size:13px;color:#7A7468;margin:12px 0 5px;text-align:left}
 .dlg .fl:first-of-type{margin-top:4px}
+.dlg.wide{width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column}
+.dlg.wide .pbody{overflow:auto;margin:0 -24px;padding:0 24px;-webkit-overflow-scrolling:touch}
+.dlg .two{display:flex;gap:8px}.dlg .two>div{flex:1;min-width:0}
+.prow{display:grid;grid-template-columns:92px 52px 1fr 1fr 36px;gap:6px;align-items:center;margin-bottom:6px}
+.prow.hd{font-size:12px;color:#7A7468;margin:14px 0 4px}
+.dlg .prow input{font-size:16px;padding:8px 10px;border-radius:9px}
+.prow .rm{width:36px;height:36px;border-radius:9px;color:#A8A196;font-size:20px;line-height:1}
+.prow .rm:active{background:#0000000d}
+.padd{width:100%;padding:11px;border-radius:12px;border:1.5px dashed var(--rule);color:var(--ink2);font-size:15px;margin-top:4px}
+@media (max-width:620px){.prow{grid-template-columns:74px 40px 1fr 1fr 30px;gap:4px}.dlg .prow input{padding:8px 6px}.prow .rm{width:30px}}
 </style>
 </head>
 <body>
@@ -1539,7 +1549,7 @@ function renderCtx() {
   if (!(one && one.t === 'path')) B.push(['rot', '轉 90°']);
   if (one && one.t === 'path' && one.cable) B.push(['kind', '換線種']);
   if (one && one.t === 'path') B.push(['straight', one.straight ? '改彎線' : '拉直']);
-  if (one && (one.t === 'text' || one.t === 'path' || one.k || canLabel(one))) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
+  if (one && (one.t === 'text' || one.t === 'path' || one.t === 'patch' || one.k || canLabel(one))) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
   if (list.length > 1 && !roomEdit && list.every(o => SEAT(o.t) && !isStored(o))) B.unshift(['rows', '排整齊']);
   if (!roomEdit && list.length > 1 && list.every(o => !o.k && !isStored(o))) {
     const g0 = list[0].g, whole = g0 && list.every(o => o.g === g0) && list.length === gids(list[0].id).length;
@@ -2035,16 +2045,18 @@ function menu(anchor, opts, alignRight) {
   el.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; closePop(); opts[+b.dataset.i].fn(); });
   setTimeout(() => document.addEventListener('pointerdown', function h(ev) { if (popEl && !popEl.contains(ev.target)) { closePop(); } document.removeEventListener('pointerdown', h, true); }, true));
 }
-function dialog(html, onOk) {
+function dialog(html, onOk, cls = '') {
   return new Promise(res => {
-    const s = document.createElement('div'); s.className = 'scrim'; s.innerHTML = `<div class="dlg">${html}</div>`;
+    const s = document.createElement('div'); s.className = 'scrim'; s.innerHTML = `<div class="dlg ${cls}">${html}</div>`;
     document.body.appendChild(s);
     const done = v => { s.remove(); res(v); };
     s.addEventListener('pointerdown', e => { if (e.target === s) done(null); });
     s.querySelector('[data-x]').onclick = () => done(null);
     s.querySelector('[data-ok]').onclick = () => done(onOk(s));
     const inp = s.querySelector('input');
-    if (inp) { setTimeout(() => { inp.focus(); inp.select(); }, 30); s.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) done(onOk(s)); if (e.key === 'Escape') done(null); })); }
+    if (inp) { setTimeout(() => { inp.focus(); inp.select(); }, 30); s.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') return; if (e.key === 'Enter' && !e.isComposing) done(onOk(s)); if (e.key === 'Escape') done(null); }); }
+    if (s.onReady) s.onReady();
+    dialog.cur = s;
   });
 }
 function ask(title, val = '', ph = '', ok = '好') {
@@ -2064,12 +2076,45 @@ async function editLabel(o) {   // 設備：名稱、框裡的小字、底下的
   ['label', 'sub', 'note'].forEach(k => { if (!(k in v)) return; if (v[k] && !(k === 'label' && v[k] === BOXTXT[o.t])) o[k] = v[k]; else delete o[k]; });
   save(); renderAll();
 }
+const patchH = o => o.rows.length * 30 + 66 + (o.foot ? 34 : 0);
+async function editPatch(o) {   // 接線表：標題、位置、每一行都能改，也能加行、刪行
+  const inp = (k, v, ph, w) => `<input size="1" data-k="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}" maxlength="${w || 40}">`;
+  const rowH = r => `<div class="prow">${inp('a', r[0], '接口', 12)}${inp('b', r[1], '軌', 6)}${inp('c', r[2], '名稱')}${inp('d', r[3], '設備')}<button class="rm" type="button" aria-label="刪這行">×</button></div>`;
+  const html = `<h3>改接線表</h3><div class="pbody">` +
+    `<div class="two"><div><label class="fl">標題</label>${inp('title', o.title, '例如：RY1 · Ch 1–16')}</div><div><label class="fl">右上角小字</label>${inp('where', o.where, '例如：舞台右・鼓側')}</div></div>` +
+    `<div class="prow hd"><span>接口</span><span>軌</span><span>名稱</span><span>設備</span><span></span></div>` +
+    `<div class="plist">${o.rows.map(rowH).join('')}</div><button class="padd" type="button">＋ 加一行</button>` +
+    `<label class="fl">最下面的說明（可空白）</label>${inp('foot', o.foot, '例如：※ 另外送到 CL5', 60)}</div>` +
+    `<div class="row"><button class="btn sec" data-x>取消</button><button class="btn pri" data-ok>好</button></div>`;
+  const p = dialog(html, s => {
+    const g = k => s.querySelector(`.pbody > .two [data-k="${k}"], .pbody > [data-k="${k}"]`).value.trim();
+    const rows = [...s.querySelectorAll('.plist .prow')].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim()))
+      .filter(r => r.some(Boolean)).map(r => [r[0], /^\d+$/.test(r[1]) ? +r[1] : r[1], r[2], r[3]]);
+    return {title:g('title'), where:g('where'), foot:g('foot'), rows};
+  }, 'wide');
+  const s = dialog.cur, list = s.querySelector('.plist');
+  list.addEventListener('click', e => { const b = e.target.closest('.rm'); if (b) b.parentElement.remove(); });
+  s.querySelector('.padd').onclick = () => {
+    const last = [...list.querySelectorAll('.prow')].pop(), lv = last ? [...last.querySelectorAll('input')].map(i => i.value) : [];
+    const next = v => v.replace(/(\d+)(?!.*\d)/, n => +n + 1);   // 接口和軌自動接下一號
+    list.insertAdjacentHTML('beforeend', rowH([lv[0] ? next(lv[0]) : '', /^\d+$/.test(lv[1] || '') ? String(+lv[1] + 1) : '', '', '']));
+    const n = list.lastElementChild; n.scrollIntoView({block:'nearest'}); n.querySelectorAll('input')[2].focus();
+  };
+  const v = await p;
+  if (!v) return;
+  snap();
+  o.title = v.title; o.rows = v.rows;
+  ['where', 'foot'].forEach(k => { if (v[k]) o[k] = v[k]; else delete o[k]; });
+  o.h = patchH(o);
+  save(); renderAll();
+}
 function confirmBox(title, msg, ok, danger) {
   return dialog(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="row"><button class="btn sec" data-x>取消</button><button class="btn ${danger ? 'del' : 'pri'}" data-ok>${esc(ok)}</button></div>`, () => true);
 }
 async function editText(o) {
   if (!o) return;
   if (canLabel(o)) return editLabel(o);
+  if (o.t === 'patch') return editPatch(o);
   if (!(o.t === 'text' || o.t === 'path' || o.k)) return;
   const cur = o.t === 'text' ? o.text : o.label;
   const v = await ask(o.t === 'path' ? '動線旁邊要寫什麼？' : '要寫什麼？', cur || '', o.t === 'path' ? '例如：拿食物動線' : '');
