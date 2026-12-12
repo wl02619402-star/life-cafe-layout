@@ -94,6 +94,11 @@ button.brand{background:none;border:0;color:inherit;cursor:pointer;display:flex;
 .banner button{background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;font-weight:600;font-size:14px}
 .banner.red{background:var(--red)}
 .hidden{display:none!important}
+/* 唯讀分享 */
+body.view footer,body.view #bRoom,body.view #bUndo,body.view #bRedo,body.view .tab.add,body.view #ctx,body.view .tab .chev{display:none!important}
+body.view.loading #world{opacity:0}
+#bnView{top:auto;bottom:calc(env(safe-area-inset-bottom) + 14px);left:12px;transform:none}
+#bnView b{font-weight:600}
 .zsep{height:1px;background:var(--rule);margin:2px 6px}
 .zoom .ib.on{background:var(--ink);color:#fff}
 svg.measuring{cursor:crosshair}
@@ -232,6 +237,7 @@ body.editing #laySel,body.editing #ctx{display:none}
       <span class="zsep"></span>
       <button class="ib" id="bMeas" title="量距離"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 15.5 15.5 3.5l5 5-12 12z"/><path d="M7 12l2 2M10 9l1.5 1.5M13 6l2 2"/></svg></button>
     </div>
+    <div id="bnView" class="banner hidden"><span><b>唯讀</b>・只能看不能改</span><button id="bViewCopy">存一份來改</button></div>
     <div id="bnMeas" class="banner hidden"><span>量距離：在場地上從一點拉到另一點</span><button id="bMeasX">完成</button></div>
   </main>
   <footer><div class="tray" id="tray"></div></footer>
@@ -247,7 +253,33 @@ body.editing #laySel,body.editing #ctx{display:none}
 // 兩個分頁：LIFE CAFÉ（./）和宏匯廣場舞台（./?v=hh），資料各存各的
 const HH = new URLSearchParams(location.search).get('v') === 'hh';
 const KEY = HH ? 'hh-stage-v3' : 'life-layout-v9';
+const VIEW = location.hash.startsWith('#view=');   // 別人分享的唯讀連結：只能看，不會存
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
+// 監聽需求表：每個監聽 Mix 給誰、用什麼、想聽什麼（照設備組總檔案的 Mon 表；名字不放進來，現場再填）
+const MON_ROWS = [
+  ['IEM 1', '主領', 'IEM', ''], ['IEM 2', '和聲 2', 'IEM', ''], ['IEM 3', '和聲 3', 'IEM', ''], ['IEM 4', '和聲 4', 'IEM', ''],
+  ['IEM 5', '和聲 5', 'IEM', ''], ['IEM 6', '和聲 6', 'IEM', ''], ['IEM 7', '節目主領 1', 'IEM', ''], ['IEM 8', '節目主領 2', 'IEM', ''],
+  ['IEM 9', '節目主領 3', 'IEM', ''], ['IEM 10', '耳掛（節目）', 'IEM', ''], ['IEM 11', '耳掛（轉場）', 'IEM', ''], ['IEM 12', '其他', 'IEM', ''],
+  ['IEM 13–16', '弦樂 ×4', '自帶 IEM', ''],
+  ['Wedge', '舞台前', 'PS15', ''], ['Side L/R', '舞台兩側', 'Side', ''], ['DR/Mon', '鼓手', 'PS15', ''],
+  ['P16', '鼓、Bass、AG、EG、KB', 'P16m', '自己調：Pas、Lead vocal、KB1/2、Drum、Bass、AG、EG1/2、Track、Cue、Click'],
+];
+function monCard(id = '', x = 0, y = 0, rows = MON_ROWS) {
+  const o = mk(id, 'mixc', x, y, 0, {w:800, title:'監聽需求 · CL5', where:'IEM・Wedge・P16', color:'#CFE0F2', rows:JSON.parse(JSON.stringify(rows))});
+  o.h = mixH(o); return o;
+}
+// 「想聽什麼」太長就換行（最多 3 行）
+function wrapText(t, fs, maxW) {
+  const out = []; let cur = '';
+  for (const c of (t || '').match(/[A-Za-z0-9.\/+#'"-]+|./gu) || []) { if (textW(cur + c, fs) > maxW && cur) { out.push(cur.trimEnd()); cur = ''; if (out.length === 3) break; } cur += cur || c !== ' ' ? c : ''; }
+  if (cur && out.length < 3) out.push(cur);
+  if (out.length === 3 && out.join('').length < [...(t || '')].length) out[2] = out[2].slice(0, -1) + '…';
+  return out;
+}
+const MIXC = {who:150, dev:360, want:466, fs:17};
+const clip = (t, fs, maxW) => { t = t || ''; if (textW(t, fs) <= maxW) return t; let o = ''; for (const c of t) { if (textW(o + c + '…', fs) > maxW) break; o += c; } return o + '…'; };
+function mixRowH(o, r) { return Math.max(30, wrapText(r[3], MIXC.fs, o.w - MIXC.want - 14).length * 22 + 10); }
+function mixH(o) { return 58 + o.rows.reduce((t, r) => t + mixRowH(o, r), 0) + 10 + (o.foot ? 34 : 0); }
 // 宏匯廣場 8 樓 Zepp New Taipei：舞台寬 14.5 公尺、高 1.2 公尺（網路資料）；深度 10 公尺和觀眾席是估的
 const HK = HH ? 2 : 1;                         // 宏匯廣場：場地畫大兩倍、設備大小不變，台上才放得下
 const ROOM = HH ? {x:0, y:0, w:1450 * HK, h:2300 + 1000 * (HK - 1)} : {x:0, y:0, w:1485 + DX, h:1485};      // 咖啡廳約 16.5 × 15 公尺
@@ -299,6 +331,7 @@ const T = {
   src:{w:110,h:56,n:'訊號來源',rs:1},
   rack:{w:130,h:70,n:'無線機櫃',rs:1},
   patch:{w:460,h:300,n:'接線表'},
+  mixc:{w:760,h:500,n:'監聽需求表'},
   riser:{w:400,h:170,n:'合唱台',rs:1},
   shield:{w:240,h:24,n:'鼓隔音板',rs:1},
   photo:{w:232,h:130,n:'打卡牆',rs:1},
@@ -309,7 +342,7 @@ const TABLES = ['table', 'long', 'high', 'round'];
 const SEAT = t => t === 'chair' || t === 'stool' || t === 'soft';
 const RANK = {table:1, long:2, high:3, chair:4, soft:4.5, stool:5, v:6, kb:7, drum:8, laptop:8.5, spk:8.7, mic:8.8, rx:8.9, di:8.95, pw:8.97, phone:8.98, outlet:8.99, podium:9, booth:10, photo:11, round:3, dark:3.5};
 const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', label:'文字'};
-const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', phone:'lEq', outlet:'lEq', booth:'lEq', photo:'lEq', main:'lEq', mon:'lEq', kit:'lEq', sbox:'lEq', sub:'lEq', ff:'lEq', side:'lEq', monx:'lEq', src:'lEq', rack:'lEq', patch:'lText'};
+const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', phone:'lEq', outlet:'lEq', booth:'lEq', photo:'lEq', main:'lEq', mon:'lEq', kit:'lEq', sbox:'lEq', sub:'lEq', ff:'lEq', side:'lEq', monx:'lEq', src:'lEq', rack:'lEq', patch:'lText', mixc:'lText'};
 
 const $ = s => document.querySelector(s);
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
@@ -499,7 +532,7 @@ function hhMap(o, fx) {
   const W = 1450, D = 1000, mx = x => x < 0 ? x : x > W ? x + W * (HK - 1) : x * HK, my = y => y <= D ? y * HK : y + D * (HK - 1);
   const r = Object.assign({}, o);
   if (!fx && o.x > 2250) { r.x = o.x - 2300 + STORE.x; return r; }   // 收納區裡的
-  if (o.t === 'patch') { r.x = mx(o.x); return r; }
+  if (o.t === 'patch' || o.t === 'mixc') { r.x = mx(o.x); return r; }
   if (o.x != null) { r.x = mx(o.x); r.y = my(o.y); }
   if (o.pts) r.pts = o.pts.map(([x, y]) => [mx(x), my(y)]);
   if (fx && o.k !== 'label') { r.w = o.w * HK; r.h = o.h * HK; }
@@ -587,6 +620,7 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   // 接線表
   PATCH.forEach(p => it.push(mk('hp' + p.id, 'patch', p.x, p.y + (p.rows.length * 30 + 58) / 2 - 150, 0,
     {w:470, h:p.rows.length * 30 + 66 + (p.foot ? 34 : 0), title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows, foot:p.foot})));
+  it.push(monCard('hmix', -585, 1480));   // 監聽需求表：左邊接線表下面
   // 音控區（觀眾席後方中間）
   add('hft', 'table', 725, 1900, {w:420, h:100});
   add('hb1', 'booth', 725, 1900, {w:120, h:50, label:'PM10', sub:'FOH'}); add('hlp', 'laptop', 585, 1900); add('hrx', 'rx', 875, 1900);
@@ -600,7 +634,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -693,6 +727,10 @@ if (HH && !S.m2f) {   // 更正 M2 表：Talk、Track2、T2 click 都經 M1 RY6 
   S.modes.forEach(m => { const c = m.items.find(o => o.id === 'hpM2'); if (c) { c.rows = d.rows; c.foot = d.foot; } });
   S.m2f = 1;
 }
+if (HH && !S.mxc) {   // 加上監聽需求表
+  S.modes.forEach(m => { if (m.builtin && !m.items.some(o => o.id === 'hmix')) { const c = monCard('hmix', -585, 1480); m.items.push(S.hk2 ? hhMap(c) : c); } });
+  S.mxc = 1;
+}
 if (HH && !S.hk2) {   // 場地放大兩倍：你擺好的東西照比例搬過去，設備大小不變
   S.modes.forEach(m => { m.items = m.items.map(o => hhMap(o)); });
   S.fixtures = S.fixtures.map(f => hhMap(f, 1));
@@ -704,7 +742,7 @@ const undoS = [], redoS = [];
 const mode = () => S.modes.find(m => m.id === S.cur) || S.modes[0];
 const items = () => mode().items;
 const isAudio = () => mode().kind === 'audio';
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { if (VIEW) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function snap() { undoS.push(JSON.stringify(S)); if (undoS.length > 100) undoS.shift(); redoS.length = 0; syncUndo(); }
 function undo() { if (!undoS.length) return; redoS.push(JSON.stringify(S)); S = JSON.parse(undoS.pop()); after(); }
 function redo() { if (!redoS.length) return; undoS.push(JSON.stringify(S)); S = JSON.parse(redoS.pop()); after(); }
@@ -1075,6 +1113,27 @@ function itemBody(o) {
         `<text x="${-L - 14}" y="${top + 34}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}</text>` + rows +
         (o.foot ? `<text x="${L + 14}" y="${h / 2 - 14}" font-size="16" fill="${C.ink2}" ${F}>${esc(o.foot)}</text>` : '');
     }
+    case 'mixc': {   // 監聽需求表
+      const F = `font-family="-apple-system,'PingFang TC',sans-serif"`, top = -h / 2, L = -w / 2;
+      let y = top + 58, rows = '';
+      (o.rows || []).forEach((r, i) => {
+        const rh = mixRowH(o, r), ty = y + 21, lines = wrapText(r[3], MIXC.fs, w - MIXC.want - 14);
+        rows += (i % 2 ? `<rect x="${L}" y="${y}" width="${w}" height="${rh}" fill="${o.color}" fill-opacity=".35"/>` : '') +
+          `<text x="${L + 14}" y="${ty}" font-size="18" font-weight="700" fill="${C.ink}" ${F}>${esc(clip(r[0], 18, MIXC.who - 22))}</text>` +
+          `<text x="${L + MIXC.who}" y="${ty}" font-size="19" fill="${C.ink}" ${F}>${esc(clip(r[1], 19, MIXC.dev - MIXC.who - 12))}</text>` +
+          `<text x="${L + MIXC.dev}" y="${ty}" font-size="16" fill="${C.ink2}" ${F}>${esc(clip(r[2], 16, MIXC.want - MIXC.dev - 12))}</text>` +
+          (lines.length ? lines.map((t, k) => `<text x="${L + MIXC.want}" y="${ty + k * 22}" font-size="${MIXC.fs}" fill="${C.ink}" ${F}>${esc(t)}</text>`).join('')
+            : `<text x="${L + MIXC.want}" y="${ty}" font-size="${MIXC.fs}" fill="#B9B2A5" ${F}>—</text>`);
+        y += rh;
+      });
+      return `<rect x="${L}" y="${top}" width="${w}" height="${h}" rx="10" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>` +
+        `<path d="M${L} ${top + 10}a10 10 0 0 1 10 -10H${-L - 10}a10 10 0 0 1 10 10V${top + 52}H${L}Z" fill="${o.color}"/>` +
+        `<path d="M${L} ${top + 52}H${-L}" stroke="${C.ink}" stroke-width="1.6"/>` +
+        `<text x="${L + 14}" y="${top + 34}" font-size="22" font-weight="700" fill="${C.ink}" ${F}>${esc(o.title)}</text>` +
+        `<text x="${-L - 14}" y="${top + 34}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}</text>` +
+        rows +
+        (o.foot ? `<text x="${L + 14}" y="${h / 2 - 14}" font-size="16" fill="${C.ink2}" ${F}>${esc(o.foot)}</text>` : '');
+    }
     case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.ink2)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
     case 'text': { const fs = o.fs || 28;
@@ -1367,6 +1426,7 @@ svg.addEventListener('pointerdown', e => {
   if (e.button === 1 || spaceDown) { drag = {type:'pan', sp, cam:{...cam}}; return; }
   if (drawMode) { draft = [w.map(Math.round)]; return; }
   if (measMode) { meas = {a:w, b:w, live:true}; drawMeas(); return; }
+  if (VIEW) { drag = {type:'pan', sp, cam:{...cam}}; return; }   // 唯讀：只能拖畫面、縮放、量距離
   const hEl = e.target.closest('[data-h]');
   if (hEl && sel.size === 1) {
     const o = selObjs()[0];
@@ -1543,7 +1603,7 @@ function drawMeas() {
 function setMeas(on) {
   measMode = on; meas = null; drawMeas();
   if (on) { drawMode = false; drawKind = null; sel.clear(); closePop(); }
-  $('#bMeas').classList.toggle('on', on); $('#bnMeas').classList.toggle('hidden', !on); svg.classList.toggle('measuring', on);
+  $('#bMeas').classList.toggle('on', on); $('#bnMeas').classList.toggle('hidden', !on); if (VIEW && viewData) $('#bnView').classList.toggle('hidden', on); svg.classList.toggle('measuring', on);
   renderAll();
 }
 function finishDrag(d = drag) {
@@ -1638,6 +1698,7 @@ const IC = {
   ab:'<path d="M3 20h18"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/>',
   dh:'<path d="M3 4v16M21 4v16"/><rect x="9.5" y="7" width="5" height="10" rx="1"/>',
   dv:'<path d="M4 3h16M4 21h16"/><rect x="7" y="9.5" width="10" height="5" rx="1"/>',
+  share:'<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
   pin:'<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11Z"/><circle cx="12" cy="10" r="2"/>',
   front:'<path d="M12 20V8"/><path d="m6 13 6-6 6 6"/><path d="M5 4h14"/>',
 };
@@ -1653,7 +1714,7 @@ function renderCtx() {
   if (!(one && one.t === 'path')) B.push(['rot', '轉 90°']);
   if (one && one.t === 'path' && one.cable) B.push(['kind', '換線種']);
   if (one && one.t === 'path') B.push(['straight', one.straight ? '改彎線' : '拉直']);
-  if (one && (one.t === 'text' || one.t === 'path' || one.t === 'patch' || one.k || canLabel(one))) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
+  if (one && (one.t === 'text' || one.t === 'path' || one.t === 'patch' || one.t === 'mixc' || one.k || canLabel(one))) B.push(['text', one.t === 'path' ? '寫字' : '改字']);
   if (list.length > 1 && !roomEdit && list.every(o => SEAT(o.t) && !isStored(o))) B.unshift(['rows', '排整齊']);
   if (!roomEdit && list.length > 1 && list.every(o => !o.k && !isStored(o))) {
     const g0 = list[0].g, whole = g0 && list.every(o => o.g === g0) && list.length === gids(list[0].id).length;
@@ -1852,6 +1913,7 @@ function trayDefs() {
     {key:'table', o:mk('', 'table', 0, 0, 0, {w:70, h:70})},
     ...(HH ? [{key:'riser', o:mk('', 'riser', 0, 0, 0, {w:200, h:100})}, {key:'shield', o:mk('', 'shield', 0, 0, 0, {w:160, h:24})}] : []),
     {key:'v', o:mk('', 'v', 0, 0)},
+    {key:'mixc', o:monCard()},
     {key:'text', o:mk('', 'text', 0, 0, 0, {text:'文字', fs:30})},
   ];
   return [
@@ -1950,6 +2012,7 @@ function newObj(key, x, y) {
     const f = JSON.parse(JSON.stringify(d)); f.id = 'f' + uid(); f.x = x; f.y = y; return f;
   }
   if (key === 'text') return mk(uid(), 'text', x, y, 0, {text:'文字', fs:40, fresh:1});
+  if (key === 'mixc') return monCard(uid(), x, y);
   if (key === 'table' && isAudio()) return mk(uid(), 'table', x, y, 0, {w:70, h:70});
   return mk(uid(), key, x, y, key === 'long' ? 0 : 0);
 }
@@ -2013,7 +2076,7 @@ window.addEventListener('pointercancel', endTray);
    模式分頁
    ========================================================= */
 $('#tabs').addEventListener('click', async e => {
-  const b = e.target.closest('[data-m]'); if (!b) return;
+  const b = e.target.closest('[data-m]'); if (!b || VIEW) return;
   const id = b.dataset.m;
   if (id === '+') {
     const name = await ask('新的排法叫什麼？', '', `例如：小組時間、聖誕晚會`, '建立');
@@ -2044,10 +2107,12 @@ $('#tabs').addEventListener('click', async e => {
    更多選單、匯出圖片、備份
    ========================================================= */
 $('#bMore').addEventListener('click', e => {
+  if (VIEW) return menu(e.currentTarget, [{icon:'out', label:'存成圖片', fn:exportPNG}, {icon:'dup', label:'存一份到我這台來改', fn:copyView}], true);
   menu(e.currentTarget, [
     {icon:'front', label:roomEdit ? '結束調整固定物' : HH ? '調整固定物（布幕、文字…）' : '調整固定物（柱子、吧台、TV…）', fn:toggleRoom},
     {hr:1},
     {icon:'out', label:'存成圖片', fn:exportPNG},
+    {icon:'share', label:'分享唯讀連結（只能看）', fn:shareLink},
     {icon:'store', label:'下載備份檔', fn:exportJSON},
     {icon:'dup', label:'用備份檔還原', fn:() => $('#fileIn').click()},
     {hr:1},
@@ -2064,6 +2129,7 @@ document.querySelectorAll('button[title]').forEach(b => b.setAttribute('aria-lab
 $('#bDrawX').addEventListener('click', () => { drawMode = false; drawKind = null; renderAll(); });
 $('#bMeas').addEventListener('click', () => setMeas(!measMode));
 $('#bMeasX').addEventListener('click', () => setMeas(false));
+$('#bViewCopy').addEventListener('click', copyView);
 $('#bUndo').addEventListener('click', undo);
 $('#bRedo').addEventListener('click', redo);
 $('#zIn').addEventListener('click', () => zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2));
@@ -2095,6 +2161,48 @@ async function fontCSS(text) {
     let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
     return `@font-face{font-family:Iansui;src:url(data:font/woff2;base64,${btoa(bin)}) format("woff2")}`;
   } catch (e) { return ''; }
+}
+/* ---------- 分享唯讀連結：把這個模式壓縮放進網址 # 後面（不會傳到任何伺服器） ---------- */
+async function packStr(str) {
+  const buf = new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function unpackStr(b) {
+  const bin = atob(b.replace(/-/g, '+').replace(/_/g, '/'));
+  return new Response(new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+}
+async function shareLink() {
+  const m = mode();
+  if (!window.CompressionStream) { toast('這個瀏覽器不能做分享連結，請更新 iPad'); return; }
+  const data = await packStr(JSON.stringify({n:m.name, k:m.kind, f:S.fixtures, i:m.items, d:m.done || {}}));
+  const url = location.origin + location.pathname + (HH ? '?v=hh' : '') + '#view=' + data, title = `場地模擬・${HH ? '宏匯廣場' : 'LIFE CAFÉ'}・${m.name}`;
+  if (navigator.share) { try { await navigator.share({title, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('連結複製好了，貼給別人就能看'); }
+  catch (e) { await dialog(`<h3>分享連結</h3><p>全部選起來複製，貼給別人就能看（只能看不能改）。</p><input size="1" value="${esc(url)}" readonly><div class="row"><button class="btn sec" data-x>關閉</button><button class="btn pri" data-ok>好</button></div>`, () => true); }
+}
+let viewData = null;
+async function startView() {
+  document.body.classList.add('view', 'loading');
+  try {
+    viewData = JSON.parse(await unpackStr(location.hash.slice(6)));
+    S = {v:1, cur:'view', fixtures:viewData.f, modes:[{id:'view', name:viewData.n, kind:viewData.k, items:viewData.i, done:viewData.d}]};
+    undoS.length = 0; redoS.length = 0; sel.clear(); roomEdit = false;
+    $('#bnView').classList.remove('hidden'); document.title = `${viewData.n}（唯讀）· 場地模擬`;
+    renderAll(); camTouched = false; fit();
+    if (document.fonts) document.fonts.load('24px Iansui', [...new Set(viewData.i.map(o => (o.text || '') + (o.label || '') + (o.sub || '') + (o.note || '')).join(''))].join('')).then(rerenderText).catch(() => {});
+  } catch (e) { toast('這個分享連結壞掉了，請對方重新分享一次'); }
+  document.body.classList.remove('loading');
+}
+async function copyView() {   // 把別人分享的模式加進自己這台的場地圖
+  if (!viewData) return;
+  let mine = null; try { mine = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!mine || !mine.modes) mine = defaults();
+  const id = uid();
+  mine.modes.push({id, name:viewData.n + '（別人分享）', kind:viewData.k, items:viewData.i, done:viewData.d});
+  mine.cur = id;
+  try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { toast('存不進去，空間可能不夠'); return; }
+  location.href = location.pathname + (HH ? '?v=hh' : '');
 }
 async function exportPNG() {
   toast('正在做圖片…');
@@ -2190,19 +2298,24 @@ async function editLabel(o) {   // 設備：名稱、框裡的小字、底下的
   save(); renderAll();
 }
 const patchH = o => o.rows.length * 30 + 66 + (o.foot ? 34 : 0);
-async function editPatch(o) {   // 接線表：標題、位置、每一行都能改，也能加行、刪行
+const TBL = {
+  patch:{h:'改接線表', cols:['接口', '軌', '名稱', '設備'], ph:['接口', '軌', '名稱', '設備'], len:[12, 6, 40, 40], g:'92px 52px 1fr 1fr 36px', gm:'74px 40px 1fr 1fr 30px', t:'例如：RY1 · Ch 1–16', w:'例如：舞台右・鼓側'},
+  mixc:{h:'改監聽需求', cols:['Mix', '給誰', '設備', '想聽什麼'], ph:['Mix', '給誰', '設備', '例如：自己大聲、Click、KB'], len:[16, 30, 20, 80], g:'90px 1fr 84px 1.6fr 36px', gm:'64px 1fr 56px 1.4fr 30px', t:'例如：監聽需求 · CL5', w:'例如：IEM・Wedge・P16'},
+};
+async function editPatch(o) {   // 接線表／監聽需求表：標題、位置、每一行都能改，也能加行、刪行
+  const K = TBL[o.t], narrow = innerWidth <= 620, gs = `style="grid-template-columns:${narrow ? K.gm : K.g}"`;
   const inp = (k, v, ph, w) => `<input size="1" data-k="${k}" value="${esc(v || '')}" placeholder="${esc(ph)}" maxlength="${w || 40}">`;
-  const rowH = r => `<div class="prow">${inp('a', r[0], '接口', 12)}${inp('b', r[1], '軌', 6)}${inp('c', r[2], '名稱')}${inp('d', r[3], '設備')}<button class="rm" type="button" aria-label="刪這行">×</button></div>`;
-  const html = `<h3>改接線表</h3><div class="pbody">` +
-    `<div class="two"><div><label class="fl">標題</label>${inp('title', o.title, '例如：RY1 · Ch 1–16')}</div><div><label class="fl">右上角小字</label>${inp('where', o.where, '例如：舞台右・鼓側')}</div></div>` +
-    `<div class="prow hd"><span>接口</span><span>軌</span><span>名稱</span><span>設備</span><span></span></div>` +
+  const rowH = r => `<div class="prow" ${gs}>${['a', 'b', 'c', 'd'].map((k, i) => inp(k, r[i], K.ph[i], K.len[i])).join('')}<button class="rm" type="button" aria-label="刪這行">×</button></div>`;
+  const html = `<h3>${K.h}</h3><div class="pbody">` +
+    `<div class="two"><div><label class="fl">標題</label>${inp('title', o.title, K.t)}</div><div><label class="fl">右上角小字</label>${inp('where', o.where, K.w)}</div></div>` +
+    `<div class="prow hd" ${gs}>${K.cols.map(c => `<span>${c}</span>`).join('')}<span></span></div>` +
     `<div class="plist">${o.rows.map(rowH).join('')}</div><button class="padd" type="button">＋ 加一行</button>` +
     `<label class="fl">最下面的說明（可空白）</label>${inp('foot', o.foot, '例如：※ 另外送到 CL5', 60)}</div>` +
     `<div class="row"><button class="btn sec" data-x>取消</button><button class="btn pri" data-ok>好</button></div>`;
   const p = dialog(html, s => {
     const g = k => s.querySelector(`.pbody > .two [data-k="${k}"], .pbody > [data-k="${k}"]`).value.trim();
     const rows = [...s.querySelectorAll('.plist .prow')].map(r => [...r.querySelectorAll('input')].map(i => i.value.trim()))
-      .filter(r => r.some(Boolean)).map(r => [r[0], /^\d+$/.test(r[1]) ? +r[1] : r[1], r[2], r[3]]);
+      .filter(r => r.some(Boolean)).map(r => [r[0], o.t === 'patch' && /^\d+$/.test(r[1]) ? +r[1] : r[1], r[2], r[3]]);
     return {title:g('title'), where:g('where'), foot:g('foot'), rows};
   }, 'wide');
   const s = dialog.cur, list = s.querySelector('.plist');
@@ -2210,15 +2323,15 @@ async function editPatch(o) {   // 接線表：標題、位置、每一行都能
   s.querySelector('.padd').onclick = () => {
     const last = [...list.querySelectorAll('.prow')].pop(), lv = last ? [...last.querySelectorAll('input')].map(i => i.value) : [];
     const next = v => v.replace(/(\d+)(?!.*\d)/, n => +n + 1);   // 接口和軌自動接下一號
-    list.insertAdjacentHTML('beforeend', rowH([lv[0] ? next(lv[0]) : '', /^\d+$/.test(lv[1] || '') ? String(+lv[1] + 1) : '', '', '']));
-    const n = list.lastElementChild; n.scrollIntoView({block:'nearest'}); n.querySelectorAll('input')[2].focus();
+    list.insertAdjacentHTML('beforeend', rowH(o.t === 'patch' ? [lv[0] ? next(lv[0]) : '', /^\d+$/.test(lv[1] || '') ? String(+lv[1] + 1) : '', '', ''] : [lv[0] ? next(lv[0]) : '', '', lv[2] || '', '']));
+    const n = list.lastElementChild; n.scrollIntoView({block:'nearest'}); n.querySelectorAll('input')[o.t === 'patch' ? 2 : 1].focus();
   };
   const v = await p;
   if (!v) return;
   snap();
   o.title = v.title; o.rows = v.rows;
   ['where', 'foot'].forEach(k => { if (v[k]) o[k] = v[k]; else delete o[k]; });
-  o.h = patchH(o);
+  o.h = o.t === 'mixc' ? mixH(o) : patchH(o);
   save(); renderAll();
 }
 const TCOL = ['#22211F', '#D2402F', '#2F6FD0', '#2E8B57', '#E08A1E', '#8F897D'];
@@ -2304,7 +2417,7 @@ function confirmBox(title, msg, ok, danger) {
 async function editText(o) {
   if (!o) return;
   if (canLabel(o)) return editLabel(o);
-  if (o.t === 'patch') return editPatch(o);
+  if (o.t === 'patch' || o.t === 'mixc') return editPatch(o);
   if (o.t === 'text') return inlineText(o);
   if (!(o.t === 'text' || o.t === 'path' || o.k)) return;
   const cur = o.t === 'text' ? o.text : o.label;
@@ -2323,6 +2436,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 let spaceDown = false;
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
+  if (VIEW && e.key !== 'Escape') return;
   const mod = e.metaKey || e.ctrlKey;
   if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -2349,6 +2463,8 @@ $('#layBase').innerHTML = baseSVG(true);
 new ResizeObserver(() => { if (!camTouched) fit(); else renderSel(); }).observe(stage);
 world.classList.add('live');
 renderAll(); fit();
+if (VIEW) startView();
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#view=') || VIEW) location.reload(); });
 requestAnimationFrame(() => requestAnimationFrame(() => world.classList.remove('live')));
 function rerenderText() { nodes.forEach(n => n._k = null); fnodes.forEach(n => n._k = null); renderAll(); trayMode = null; renderTray(); }
 if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動要一次
