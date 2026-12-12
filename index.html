@@ -550,10 +550,10 @@ function hhCables(it) {
   const right = [['hsb3', 'Multi 3 → RY3'], ['hsb5', 'Multi 4 → Box2'], ['hsb2', 'Multi 2 → RY2']].map(([id, l]) => [g(id), l]).filter(([o]) => o);
   const left = [['hsb1', 'Multi 1 → RY1'], ['hsb4', 'Multi 4 → Box1']].map(([id, l]) => [g(id), l]).filter(([o]) => o);
   const laneX = Math.max(...right.map(([o]) => B(o).x1), 0) + 50;
-  right.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, x = laneX + i * 22, my = mb.y0 + 14 + i * 16;
+  right.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, x = laneX + i * 22, my = mb.y0 + 10 + i * 12;
     cab('hcm' + o.id, 'multi', M, o, [[mb.x0, my], [x, my], [x, y], [b.x1, y]], l); });
-  left.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, ly = 18 + i * 22, lx = b.x0 - 40 - i * 22, mx = mb.x0 + 20 + i * 24;
-    cab('hcm' + o.id, 'multi', M, o, [[mx, mb.y0], [mx, ly], [lx, ly], [lx, y], [b.x0, y]], l); });
+  left.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, ly = 18 + i * 22, lx = b.x0 - 40 - i * 22, sy = mb.y0 + 44 + i * 12, vx = mb.x0 - 22 - i * 16;
+    cab('hcm' + o.id, 'multi', M, o, [[mb.x0, sy], [vx, sy], [vx, ly], [lx, ly], [lx, y], [b.x0, y]], l); });
   const F = g('hb1');
   if (F) { const fb = B(F), x = mb.x1 + 16, y = Math.max(fb.y0 - 120, STAGE.d + 260);
     cab('hcnet', 'net', M, F, [[mb.x1, (mb.y0 + mb.y1) / 2], [x, (mb.y0 + mb.y1) / 2], [x, y], [(fb.x0 + fb.x1) / 2, y], [(fb.x0 + fb.x1) / 2, fb.y0]], '網路線 → FOH PM10'); }
@@ -606,9 +606,9 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   for (let i = 0; i < 18; i++) add('hsu' + i, 'sub', 725 + (i - 8.5) * 72, 1045, {w:62, h:50});
   [250, 560, 890, 1200].forEach((x, i) => add('hff' + i, 'ff', x, 985));
   add('hsd1', 'side', 110, 760); add('hsd2', 'side', 110, 860); add('hsd3', 'side', 1340, 760); add('hsd4', 'side', 1340, 860);
-  add('hm1r', 'rack', 1550, 500, {w:130, h:64, label:'M1 機櫃', sub:'RY1–4・RY6'});
-  add('hmx', 'monx', 1550, 595, {w:130, h:64, label:'CL5 監聽台', sub:'Monitor'});
-  add('hm2r', 'rack', 1550, 534, {w:130, h:64, label:'M2 機櫃', sub:'RY2（PM10）'});
+  add('hm1r', 'rack', 1550, 561, {w:130, h:64, label:'M1 機櫃', sub:'RY1–4・RY6'});
+  add('hmx', 'monx', 1550, 500, {w:130, h:64, label:'CL5 監聽台', sub:'Monitor'});
+  add('hm2r', 'rack', 1550, 595, {w:130, h:64, label:'M2 機櫃', sub:'RY2（PM10）'});
   // 接線盒（顏色對應旁邊的接線表）
   add('hsb1', 'sbox', 130, 160, {w:120, h:56, label:'RY1', sub:'Ch 1–16', color:box('RY1')});
   add('hsb4', 'sbox', 130, 640, {w:120, h:56, label:'16CH Box1', sub:'Ch 49–57', color:box('Box1')});
@@ -642,7 +642,7 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   PATCH.forEach(p => it.push(mk('hp' + p.id, 'patch', p.x, p.y + (p.rows.length * 30 + 58) / 2 - 150, 0,
     {w:470, h:p.rows.length * 30 + 66 + (p.foot ? 34 : 0), title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows, foot:p.foot})));
   it.push(monCard('hmix', -585, 1480));
-  it.push(mk('hpFlow', 'patch', -485, -10, 0, {w:600, h:5 * 30 + 66 + 34, title:'訊號怎麼走（給接線廠商）', where:'Multi 16 軌 × 4', color:'#BFE3EA',
+  it.push(mk('hpFlow', 'patch', -485, -10, 0, {w:600, h:5 * 30 + 66 + 34, title:'訊號怎麼走（給接線廠商）', where:'Multi 多芯線 16 軌 × 4', color:'#BFE3EA',
     foot:'※ 4 條 Multi 都收到 M1 機櫃（RIO），再 1 條網路線到 FOH 的 PM10', rows:[
     ['Multi 1', 16, '舞台右・鼓側 → RY1', 'Ch 1–16'], ['Multi 2', 16, '舞台左・KB 側 → RY2', 'Ch 17–32'],
     ['Multi 3', 16, '無線機櫃上 → RY3', 'Ch 33–48'], ['Multi 4', 16, 'Box1＋Box2 → RY4', 'Ch 49–64'], ['網路線', '', 'M1（RIO）→ FOH PM10', '']]}));   // 監聽需求表：左邊接線表下面
@@ -659,7 +659,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, rk3:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -784,6 +784,16 @@ if (HH && !S.rk2) {   // M1、M2 機櫃放在一起，CL5 在旁邊；網路線�
   });
   S.rk2 = 1;
 }
+if (HH && !S.rk3) {   // 由上到下：CL5、M1、M2（使用者說的）；Multi 和網路線照新位置重拉
+  S.modes.forEach(m => {
+    if (!m.builtin) return;
+    const g = id => m.items.find(o => o.id === id), M = g('hm1r'), m2 = g('hm2r'), cl = g('hmx');
+    const fl = g('hpFlow'); if (fl && fl.where === 'Multi 16 軌 × 4') fl.where = 'Multi 多芯線 16 軌 × 4';
+    if (M && m2 && cl && M.x === 3000 && M.y === 1000 && m2.y === 1068 && cl.y === 1190) { cl.y = 1000; M.y = 1122; m2.y = 1190; }
+    hhCables(m.items).forEach(c => { const i = m.items.findIndex(o => o.id === c.id); if (i >= 0) m.items[i] = c; else m.items.push(c); });
+  });
+  S.rk3 = 1;
+}
 let sel = new Set();
 let roomEdit = false, drawMode = false;
 const undoS = [], redoS = [];
@@ -902,7 +912,7 @@ const CABLE = {
   hdmi:{n:'HDMI', c:'#7A4FB5'},
   power:{n:'動力線', c:'#22211F', dash:'14 9'},
   elec:{n:'電力線', c:'#22211F', dash:'0.1 9', dot:1},
-  ...(HH ? {multi:{n:'Multi 16 軌', c:'#0E7490', sw:11}, net:{n:'網路線', c:'#C2410C', sw:6}} : {}),
+  ...(HH ? {multi:{n:'Multi 多芯線（16 軌）', c:'#0E7490', sw:11}, net:{n:'網路線', c:'#C2410C', sw:6}} : {}),
 };
 const dsh = (k, dash, dot) => k.dot ? ` stroke-dasharray="${dot}"` : k.dash ? ` stroke-dasharray="${dash}"` : '';   // 虛線／點點線
 let drawKind = null;   // null＝畫動線；canon / jack / power＝畫線
