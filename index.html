@@ -1508,9 +1508,13 @@ function gids(id) {   // 點到群組裡任何一個，就整組選起來
   return items().filter(i => i.g === o.g && !isStored(i)).map(i => i.id);
 }
 function selectable(id) { return roomEdit ? S.fixtures.some(f => f.id === id) : items().some(o => o.id === id); }
-function tapOpen(o) {   // 點表＝展開／收起；點 Multi 線＝展開它那張表
+function tapOpen(o, w) {   // 點表的標題列＝展開／收起（點下面可以拖）；點台上的接線盒或 Multi 線＝展開它那張表
   if (!o) return false;
-  if (foldable(o)) { openCard = openCard === o.id ? null : o.id; return true; }
+  if (foldable(o)) {
+    if (w && w[1] - (o.y - o.h / 2) > FOLD_H) return false;   // 不是點在標題列：照常選取、拖曳
+    openCard = openCard === o.id ? null : o.id; return true;
+  }
+  if (CARD_OF[o.id] && items().some(q => q.id === CARD_OF[o.id])) { const c = CARD_OF[o.id]; openCard = openCard === c ? null : c; return true; }
   if (o.cable && o.card && items().some(q => q.id === o.card)) { openCard = openCard === o.card ? null : o.card; return true; }
   return false;
 }
@@ -1763,10 +1767,10 @@ function endPtr(e) {
     if (d.type === 'pe' && d.dev) { const k = d.i === 0 ? 'a' : 'b'; o[k] = d.dev.id; o[k + 'o'] = [r5(d.dev.x) - d.dev.x, r5(d.dev.y) - d.dev.y]; }
     renderItems();
   }
-  if (!d.moved && d.type !== 'pan' && tapOpen(obj(d.id || (d.o && d.o.id)))) { if (foldable(obj(d.id) || {})) sel.clear(); finishDrag(d); renderAll(); return; }
+  if (!d.moved && d.type !== 'pan' && tapOpen(obj(d.id || (d.o && d.o.id)), toW(local(e)))) { finishDrag(d); renderAll(); return; }
   if (d.type === 'pan' && VIEW && Math.hypot(local(e)[0] - d.sp[0], local(e)[1] - d.sp[1]) < 6) {   // 唯讀也可以點開表
     const n = document.elementFromPoint(e.clientX, e.clientY), id = n && n.closest('#layItems [data-id]');
-    if (tapOpen(id && obj(id.dataset.id))) renderAll(); else if (openCard) { openCard = null; renderAll(); }
+    if (tapOpen(id && obj(id.dataset.id), toW(local(e)))) renderAll(); else if (openCard) { openCard = null; renderAll(); }
     return;
   }
   if ((d.type === 'move' || d.type === 'seg') && !d.moved) {
