@@ -1748,7 +1748,13 @@ function setMeas(on) {
 }
 function finishDrag(d = drag) {
   world.classList.remove('live');
+  if (d && d.moved && HH && d.type === 'move') rerouteHH();
   if (d && d.moved) { save(); renderStats(); }
+}
+function rerouteHH() {   // 宏匯：搬了機櫃或接線盒，Multi 線和網路線照新位置重新走，不會斜斜穿過設備
+  const its = items(), fresh = hhCables(its);
+  fresh.forEach(c => { const i = its.findIndex(o => o.id === c.id); if (i >= 0) its[i] = Object.assign(c, {label:its[i].label}); });
+  renderAll();
 }
 function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
