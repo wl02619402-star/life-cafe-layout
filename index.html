@@ -27,6 +27,7 @@ button:focus-visible{outline:2px solid var(--blue,#2F6FD0);outline-offset:2px}
 html,body{overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){.item,.fx,#toast{transition:none!important}}
 .hand{font-family:Iansui,"Kaiti TC","BiauKai",cursive}
+body.hh .hand{font-family:-apple-system,"PingFang TC",sans-serif}
 #app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);width:100%;height:100vh;height:100dvh}
 
 /* ---------- top bar ---------- */
@@ -228,7 +229,7 @@ body.editing #laySel,body.editing #ctx{display:none}
     <div id="stats"></div>
     <div id="gear" class="hidden"></div>
     <div id="ctx" class="hidden"></div>
-    <div id="bnRoom" class="banner hidden"><span>正在調整固定物：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
+    <div id="bnRoom" class="banner hidden"><span id="bnRoomT">正在調整固定物：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
     <div id="bnDraw" class="banner red hidden"><span id="bnDrawT">用手指在場地上畫出動線，放開就完成</span><button id="bDrawX">取消</button></div>
     <div class="zoom">
       <button class="ib" id="zIn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>
@@ -254,6 +255,8 @@ body.editing #laySel,body.editing #ctx{display:none}
 const HH = new URLSearchParams(location.search).get('v') === 'hh';
 const KEY = HH ? 'hh-stage-v3' : 'life-layout-v9';
 const VIEW = location.hash.startsWith('#view=');
+if (HH) document.body.classList.add('hh');   // 宏匯是施工圖：圖上用黑體，不用手寫字
+const cardC = o => HH ? '#E8E3D9' : o.color;   // 宏匯的表都用同一個淡色，顏色留給線
 let openCard = null, popAt = null, EXPAND = false;   // popAt：點台上接線盒／Multi 線時，表直接出現在它正下方   // 接線表／監聽表平常收起來，點一下才展開；存成圖片時全部展開
 const FOLD_H = 56;
 const foldable = o => (o.t === 'patch' || o.t === 'mixc') && !o.pin;
@@ -1159,7 +1162,7 @@ function noteSVG(o) {   // 設備底下的備註：黃色便利貼小標籤，�
 }
 function foldSVG(o) {   // 收起來的表：一條標題，右邊寫幾行、往下的箭頭
   const F = `font-family="-apple-system,'PingFang TC',sans-serif"`, L = -o.w / 2, top = -o.h / 2, n = (o.rows || []).length;
-  return `<rect x="${L}" y="${top}" width="${o.w}" height="${FOLD_H}" rx="12" fill="${o.color}" stroke="${C.ink}" stroke-width="2.2"/>` +
+  return `<rect x="${L}" y="${top}" width="${o.w}" height="${FOLD_H}" rx="12" fill="${cardC(o)}" stroke="${C.ink}" stroke-width="2.2"/>` +
     `<text x="${L + 16}" y="${top + 36}" font-size="22" font-weight="700" fill="${C.ink}" ${F}>${esc(o.title)}</text>` +
     `<text x="${-L - 52}" y="${top + 35}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}・${n} 行</text>` +
     `<circle cx="${-L - 26}" cy="${top + FOLD_H / 2}" r="14" fill="#fff" stroke="${C.ink}" stroke-width="1.6"/>` +
@@ -1194,9 +1197,9 @@ function itemBody(o) {
     case 'shield': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(h / 2, 8)}" fill="#DCE5EC" stroke="#7D8FA0" stroke-width="1.8"/>${label(o.label || '隔音板', clamp(h * 0.6, 11, 18), '#5D6F80')}`;
     case 'kb': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': case 'outlet': case 'main': case 'mon': case 'kit': case 'sbox': case 'sub': case 'ff': case 'side': case 'monx': case 'src': case 'rack': {   // 給別人看的：方框＋看得懂的字
       const base = BOXTXT[o.t], txt = o.label || base, n = [...txt].length, cjk = /[^\x00-\x7f]/.test(txt);
-      const fill = o.color || '#fff';
+      const fill = HH ? '#fff' : o.color || '#fff';
       if (o.sub) {   // 兩行：名稱＋通道號
-        const fs = clamp(Math.min(h * 0.4, w * (cjk ? 0.85 : 1.5) / n), 10, 24), sn = [...o.sub].length, fs2 = clamp(Math.min(h * 0.3, w * 1.5 / sn), 9, 18);
+        const fs = clamp(Math.min(h * 0.42, w * (cjk ? 0.9 : 1.6) / n), 10, HH ? 27 : 24), sn = [...o.sub].length, fs2 = clamp(Math.min(h * 0.32, w * 1.45 / sn), 9, HH ? 19 : 18);
         return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="${fill}" stroke="${C.ink}" stroke-width="2.2"/><g transform="translate(0,${-h * 0.16})">${label(txt, fs, C.ink)}</g>` +
           `<text x="0" y="${h * 0.3}" font-size="${fs2}" fill="${C.ink2}" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif" font-weight="600">${esc(o.sub)}</text>`;
       }
@@ -1207,14 +1210,14 @@ function itemBody(o) {
       const F = `font-family="-apple-system,'PingFang TC',sans-serif"`, rh = 30, top = -h / 2, L = -w / 2;
       const rows = (o.rows || []).map((r, i) => {
         const y = top + 58 + i * rh + 21;
-        return (i % 2 ? `<rect x="${L}" y="${top + 58 + i * rh}" width="${w}" height="${rh}" fill="${o.color}" fill-opacity=".28"/>` : '') +
+        return (i % 2 ? `<rect x="${L}" y="${top + 58 + i * rh}" width="${w}" height="${rh}" fill="${cardC(o)}" fill-opacity=".28"/>` : '') +
           `<text x="${L + 14}" y="${y}" font-size="17" fill="${C.ink2}" ${F}>${esc(r[0])}</text>` +
           `<text x="${L + 118}" y="${y}" font-size="19" font-weight="700" fill="${C.ink}" ${F} text-anchor="end">${esc(r[1])}</text>` +
           `<text x="${L + 134}" y="${y}" font-size="19" fill="${C.ink}" ${F}>${esc(r[2])}</text>` +
           `<text x="${L + w - 14}" y="${y}" font-size="16" fill="${C.ink2}" ${F} text-anchor="end">${esc(r[3] || '')}</text>`;
       }).join('');
       return `<rect x="${L}" y="${top}" width="${w}" height="${h}" rx="10" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>` +
-        `<path d="M${L} ${top + 10}a10 10 0 0 1 10 -10H${-L - 10}a10 10 0 0 1 10 10V${top + 52}H${L}Z" fill="${o.color}"/>` +
+        `<path d="M${L} ${top + 10}a10 10 0 0 1 10 -10H${-L - 10}a10 10 0 0 1 10 10V${top + 52}H${L}Z" fill="${cardC(o)}"/>` +
         `<path d="M${L} ${top + 52}H${-L}" stroke="${C.ink}" stroke-width="1.6"/>` +
         `<text x="${L + 14}" y="${top + 34}" font-size="22" font-weight="700" fill="${C.ink}" ${F}>${esc(o.title)}</text>` +
         `<text x="${-L - 14}" y="${top + 34}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}</text>` + rows +
@@ -1225,7 +1228,7 @@ function itemBody(o) {
       let y = top + 58, rows = '';
       (o.rows || []).forEach((r, i) => {
         const rh = mixRowH(o, r), ty = y + 21, lines = wrapText(r[3], MIXC.fs, w - MIXC.want - 14);
-        rows += (i % 2 ? `<rect x="${L}" y="${y}" width="${w}" height="${rh}" fill="${o.color}" fill-opacity=".35"/>` : '') +
+        rows += (i % 2 ? `<rect x="${L}" y="${y}" width="${w}" height="${rh}" fill="${cardC(o)}" fill-opacity=".35"/>` : '') +
           `<text x="${L + 14}" y="${ty}" font-size="18" font-weight="700" fill="${C.ink}" ${F}>${esc(clip(r[0], 18, MIXC.who - 22))}</text>` +
           `<text x="${L + MIXC.who}" y="${ty}" font-size="19" fill="${C.ink}" ${F}>${esc(clip(r[1], 19, MIXC.dev - MIXC.who - 12))}</text>` +
           `<text x="${L + MIXC.dev}" y="${ty}" font-size="16" fill="${C.ink2}" ${F}>${esc(clip(r[2], 16, MIXC.want - MIXC.dev - 12))}</text>` +
@@ -1234,7 +1237,7 @@ function itemBody(o) {
         y += rh;
       });
       return `<rect x="${L}" y="${top}" width="${w}" height="${h}" rx="10" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>` +
-        `<path d="M${L} ${top + 10}a10 10 0 0 1 10 -10H${-L - 10}a10 10 0 0 1 10 10V${top + 52}H${L}Z" fill="${o.color}"/>` +
+        `<path d="M${L} ${top + 10}a10 10 0 0 1 10 -10H${-L - 10}a10 10 0 0 1 10 10V${top + 52}H${L}Z" fill="${cardC(o)}"/>` +
         `<path d="M${L} ${top + 52}H${-L}" stroke="${C.ink}" stroke-width="1.6"/>` +
         `<text x="${L + 14}" y="${top + 34}" font-size="22" font-weight="700" fill="${C.ink}" ${F}>${esc(o.title)}</text>` +
         `<text x="${-L - 14}" y="${top + 34}" font-size="17" fill="${C.ink2}" ${F} text-anchor="end">${esc(o.where || '')}</text>` +
@@ -1459,7 +1462,8 @@ function renderTabs() {
 }
 function renderAll() {
   stage.classList.toggle('room', roomEdit);
-  $('#bnRoom').classList.toggle('hidden', !roomEdit); $('#bRoom').classList.toggle('on', roomEdit); $('#bRoom').textContent = roomEdit ? '改好了' : '調整固定物';
+  $('#bnRoom').classList.toggle('hidden', !roomEdit); $('#bRoom').classList.toggle('on', roomEdit); $('#bRoom').textContent = roomEdit ? '改好了' : HH ? '調整場地' : '調整固定物';
+  if (HH) $('#bnRoomT').textContent = '正在調整場地：布幕、文字、框線都可以拖，點一下可以改大小・按 Enter 結束';
   $('#bnDraw').classList.toggle('hidden', !drawMode);
   $('#bnDraw').style.background = drawMode && drawKind ? CABLE[drawKind].c : '';
   $('#bnDrawT').textContent = drawKind ? `從一台設備拉到另一台就接好「${CABLE[drawKind].n}」，可以一直接` : '用手指在場地上畫出動線，放開就完成';
@@ -2094,7 +2098,7 @@ function renderTray() {
   const m = roomEdit ? 'r' : isAudio() ? 'a' : 'n';
   const el = $('#tray');
   if (trayMode !== m) {
-    el.innerHTML = trayDefs().map(d => d.div ? '<span class="tdiv"></span>' :
+    el.innerHTML = trayDefs().filter(d => !(HH && d.cable && ['aux', 'hdmi'].includes(d.cable))).map(d => d.div ? '<span class="tdiv"></span>' :
       d.key === 'rows' ? `<button class="tool" data-k="rows">${rowsIcon()}<span>一整區椅子</span></button>` :
       d.cable ? `<button class="tool" data-k="${d.key}">${cableIcon(d.cable)}<span>${CABLE[d.cable].n}</span></button>` :
       `<button class="tool" data-k="${d.key}">${trayIcon(d.o)}<span>${d.key === 'path' ? '畫動線' : d.o.k ? FXK[d.key] : T[d.key].n}</span></button>`).join('');
@@ -2381,7 +2385,7 @@ async function exportPNG0() {
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * 2}" height="${B.h * 2}">
-    <style>${font}.hand{font-family:Iansui,"Kaiti TC",cursive}</style>${svg.querySelector('defs').outerHTML}
+    <style>${font}.hand{font-family:${HH ? "-apple-system,'PingFang TC',sans-serif" : 'Iansui,"Kaiti TC",cursive'}}</style>${svg.querySelector('defs').outerHTML}
     <rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="#F6F4EE"/>${body}</svg>`;
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
