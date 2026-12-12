@@ -2595,7 +2595,15 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if (e.key === 'Escape') { if (measMode) return setMeas(false); sel.clear(); drawMode = false; closePop(); renderAll(); return; }
+  if ((e.key === 'Enter' && !e.isComposing) || e.key === 'Escape') {   // Enter／Esc：離開正在用的模式（調整固定物、量距離、畫線、展開的表），不用找按鈕
+    if (document.querySelector('.dlg, #ted')) return;
+    if (roomEdit) { e.preventDefault(); return $('#bRoomDone').click(); }
+    if (measMode) { e.preventDefault(); return setMeas(false); }
+    if (drawMode) { e.preventDefault(); return $('#bDrawX').click(); }
+    if (openCard) { openCard = popAt = null; renderAll(); return; }
+    if (e.key === 'Escape') { sel.clear(); closePop(); renderAll(); }
+    return;
+  }
   if (!sel.size) return;
   const btn = k => { const b = $(`#ctx [data-a="${k}"]`); if (b) b.click(); };
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); btn('del'); }
