@@ -222,7 +222,7 @@ body.editing #laySel,body.editing #ctx{display:none}
         <g id="layFx"></g>
         <g id="layItems"><g id="lPath"></g><g id="lChair"></g><g id="lFurn"></g><g id="lCab"></g><g id="lEq"></g><g id="lText"></g></g>
         <g id="layDraft"></g>
-        <g id="laySel"></g><g id="layMeas"></g>
+        <g id="laySel"></g><g id="layMeas"></g><g id="layPop" pointer-events="none"></g>
       </g>
     </svg>
     <div id="stats"></div>
@@ -254,10 +254,10 @@ body.editing #laySel,body.editing #ctx{display:none}
 const HH = new URLSearchParams(location.search).get('v') === 'hh';
 const KEY = HH ? 'hh-stage-v3' : 'life-layout-v9';
 const VIEW = location.hash.startsWith('#view=');
-let openCard = null, EXPAND = false;   // 接線表／監聽表平常收起來，點一下才展開；存成圖片時全部展開
+let openCard = null, popAt = null, EXPAND = false;   // popAt：點台上接線盒／Multi 線時，表直接出現在它正下方   // 接線表／監聽表平常收起來，點一下才展開；存成圖片時全部展開
 const FOLD_H = 56;
 const foldable = o => (o.t === 'patch' || o.t === 'mixc') && !o.pin;
-const folded = o => foldable(o) && !EXPAND && openCard !== o.id;   // 別人分享的唯讀連結：只能看，不會存
+const folded = o => foldable(o) && !EXPAND && (openCard !== o.id || popAt);   // 別人分享的唯讀連結：只能看，不會存
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
 // 監聽需求表：每個監聽 Mix 給誰、用什麼、想聽什麼（照設備組總檔案的 Mon 表；名字不放進來，現場再填）
 const MON_ROWS = [
@@ -1302,7 +1302,11 @@ function renderItems() {
   }
   for (const [id, n] of nodes) if (!seen.has(id)) { n.remove(); nodes.delete(id); }
   for (const o of items()) if (o.note) { const n = nodes.get(o.id); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 有黃色備註的排最上面，才不會被蓋住
-  if (openCard) { const n = nodes.get(openCard); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 展開的表蓋在最上面
+  if (openCard && !popAt) { const n = nodes.get(openCard); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 展開的表蓋在最上面
+  const lp = $('#layPop'), c = popAt && openCard && obj(openCard), b = popAt && obj(popAt);
+  if (!c || !b) { lp.innerHTML = ''; return; }
+  const bb = bounds(b), y = b.y + bb.y1 + 24 + c.h / 2;
+  lp.innerHTML = `<g transform="translate(${b.x} ${y})"><rect x="${-c.w / 2 - 6}" y="${-c.h / 2 - 6}" width="${c.w + 12}" height="${c.h + 12}" rx="16" fill="#000" opacity=".18"/>${itemSVG({...c, pin:1})}</g>`;
 }
 function renderFx() {
   const seen = new Set(), lay = $('#layFx');
@@ -1512,10 +1516,10 @@ function tapOpen(o, w) {   // 點表的標題列＝展開／收起（點下面�
   if (!o) return false;
   if (foldable(o)) {
     if (w && w[1] - (o.y - o.h / 2) > FOLD_H) return false;   // 不是點在標題列：照常選取、拖曳
-    openCard = openCard === o.id ? null : o.id; return true;
+    openCard = openCard === o.id && !popAt ? null : o.id; popAt = null; return true;
   }
-  if (CARD_OF[o.id] && items().some(q => q.id === CARD_OF[o.id])) { const c = CARD_OF[o.id]; openCard = openCard === c ? null : c; return true; }
-  if (o.cable && o.card && items().some(q => q.id === o.card)) { openCard = openCard === o.card ? null : o.card; return true; }
+  if (CARD_OF[o.id] && items().some(q => q.id === CARD_OF[o.id])) { const c = CARD_OF[o.id]; if (openCard === c && popAt === o.id) openCard = popAt = null; else { openCard = c; popAt = o.id; } return true; }
+  if (o.cable && o.card && items().some(q => q.id === o.card)) { const box = o.b || o.to || Object.keys(CARD_OF).find(k => CARD_OF[k] === o.card); if (openCard === o.card && popAt === box) openCard = popAt = null; else { openCard = o.card; popAt = box; } return true; }
   return false;
 }
 function editAt(m) {   // 在這個點底下的東西進編輯
@@ -1572,7 +1576,7 @@ svg.addEventListener('pointerdown', e => {
     renderSel();
   } else {
     if (!(e.shiftKey || e.metaKey || pickMode)) sel.clear();
-    if (openCard) { openCard = null; renderItems(); }
+    if (openCard) { openCard = popAt = null; renderItems(); }
     marq = {a:w, b:w, base:new Set(sel), sp};
     renderSel();
   }
@@ -1770,7 +1774,7 @@ function endPtr(e) {
   if (!d.moved && d.type !== 'pan' && tapOpen(obj(d.id || (d.o && d.o.id)), toW(local(e)))) { finishDrag(d); renderAll(); return; }
   if (d.type === 'pan' && VIEW && Math.hypot(local(e)[0] - d.sp[0], local(e)[1] - d.sp[1]) < 6) {   // 唯讀也可以點開表
     const n = document.elementFromPoint(e.clientX, e.clientY), id = n && n.closest('#layItems [data-id]');
-    if (tapOpen(id && obj(id.dataset.id), toW(local(e)))) renderAll(); else if (openCard) { openCard = null; renderAll(); }
+    if (tapOpen(id && obj(id.dataset.id), toW(local(e)))) renderAll(); else if (openCard) { openCard = popAt = null; renderAll(); }
     return;
   }
   if ((d.type === 'move' || d.type === 'seg') && !d.moved) {
