@@ -678,7 +678,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, rk3:1, cl1:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, rk3:1, cl1:1, net2:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -814,6 +814,14 @@ if (HH && !S.cl1) {   // 舞台清乾淨、邊幕拿掉、右台三台框起來�
     stackCards(m.items);
   });
   S.cl1 = 1;
+}
+if (HH && !S.net2) {   // 網路線重拉：從 M1 右邊出來往下到 FOH，不穿過機櫃
+  S.modes.forEach(m => {
+    if (!m.builtin) return;
+    const i = m.items.findIndex(o => o.id === 'hcnet'), n = hhCables(m.items).find(o => o.id === 'hcnet');
+    if (i >= 0 && n) m.items[i] = n;
+  });
+  S.net2 = 1;
 }
 if (HH && !S.rk3) {   // 由上到下：CL5、M1、M2（使用者說的）；Multi 和網路線照新位置重拉
   S.modes.forEach(m => {
