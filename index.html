@@ -539,13 +539,34 @@ function hhMap(o, fx) {
   return r;
 }
 const hhFixtures = () => hhFixtures0().map(f => hhMap(f, 1));
-const hhItems = () => hhItems0().map(o => hhMap(o));
+const hhItems = () => { const it = hhItems0().map(o => hhMap(o)); return [...it, ...hhCables(it)]; };
+// 從 M1 機櫃（RIO）拉 4 條 Multi 到台上的接線盒、1 條網路線到 FOH PM10；走舞台後面和側邊，不從中間穿過去
+function hhCables(it) {
+  const g = id => it.find(o => o.id === id), M = g('hm1r'), out = [];
+  if (!M) return out;
+  const B = o => aabb([o]), mb = B(M);
+  const cab = (id, kind, a, b, pts, label) => out.push(mk(id, 'path', 0, 0, 0, {pts:pts.map(q => q.map(Math.round)), label, straight:1, cable:kind, a:a.id, b:b.id,
+    ao:[Math.round(pts[0][0] - a.x), Math.round(pts[0][1] - a.y)], bo:[Math.round(pts[pts.length - 1][0] - b.x), Math.round(pts[pts.length - 1][1] - b.y)]}));
+  const right = [['hsb3', 'Multi 3 → RY3'], ['hsb5', 'Multi 4 → Box2'], ['hsb2', 'Multi 2 → RY2']].map(([id, l]) => [g(id), l]).filter(([o]) => o);
+  const left = [['hsb1', 'Multi 1 → RY1'], ['hsb4', 'Multi 4 → Box1']].map(([id, l]) => [g(id), l]).filter(([o]) => o);
+  const laneX = Math.max(...right.map(([o]) => B(o).x1), 0) + 50;
+  right.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, x = laneX + i * 22, my = mb.y0 + 14 + i * 16;
+    cab('hcm' + o.id, 'multi', M, o, [[mb.x0, my], [x, my], [x, y], [b.x1, y]], l); });
+  left.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, ly = 18 + i * 22, lx = b.x0 - 40 - i * 22, mx = mb.x0 + 20 + i * 24;
+    cab('hcm' + o.id, 'multi', M, o, [[mx, mb.y0], [mx, ly], [lx, ly], [lx, y], [b.x0, y]], l); });
+  const F = g('hb1');
+  if (F) { const fb = B(F), x = mb.x1 - 24, y = Math.max(fb.y0 - 120, STAGE.d + 260);
+    cab('hcnet', 'net', M, F, [[x, mb.y1], [x, y], [(fb.x0 + fb.x1) / 2, y], [(fb.x0 + fb.x1) / 2, fb.y0]], '網路線 → FOH PM10'); }
+  return out;
+}
 function hhFixtures0() {   // Zepp New Taipei 舞台：兩側邊幕、標示
   return [
     {id:'h1', k:'box', x:30, y:500, w:60, h:760, r:0, label:'邊幕'},
     {id:'h2', k:'box', x:1420, y:500, w:60, h:760, r:0, label:'邊幕'},
     {id:'h3', k:'label', x:725, y:60, w:200, h:50, r:0, label:'Zepp New Taipei 舞台 · 寬 14.5 公尺', fs:28},
     {id:'h4', k:'label', x:725, y:1500, w:200, h:50, r:0, label:'觀眾席（站位約 2,245 人）', fs:36},
+    {id:'h7', k:'label', x:230, y:40, w:200, h:40, r:0, label:'← 舞台右 SR（鼓側）', fs:24},
+    {id:'h8', k:'label', x:1180, y:40, w:200, h:40, r:0, label:'舞台左 SL（KB 側・監聽台）→', fs:24},
     {id:'h5', k:'label', x:-110, y:940, w:200, h:50, r:0, label:'吊掛主喇叭 L', fs:20},
     {id:'h6', k:'label', x:1560, y:940, w:200, h:50, r:0, label:'吊掛主喇叭 R', fs:20},
   ];
@@ -620,7 +641,11 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   // 接線表
   PATCH.forEach(p => it.push(mk('hp' + p.id, 'patch', p.x, p.y + (p.rows.length * 30 + 58) / 2 - 150, 0,
     {w:470, h:p.rows.length * 30 + 66 + (p.foot ? 34 : 0), title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows, foot:p.foot})));
-  it.push(monCard('hmix', -585, 1480));   // 監聽需求表：左邊接線表下面
+  it.push(monCard('hmix', -585, 1480));
+  it.push(mk('hpFlow', 'patch', -485, -10, 0, {w:600, h:5 * 30 + 66 + 34, title:'訊號怎麼走（給接線廠商）', where:'Multi 16 軌 × 4', color:'#BFE3EA',
+    foot:'※ 4 條 Multi 都收到 M1 機櫃（RIO），再 1 條網路線到 FOH 的 PM10', rows:[
+    ['Multi 1', 16, '舞台右・鼓側 → RY1', 'Ch 1–16'], ['Multi 2', 16, '舞台左・KB 側 → RY2', 'Ch 17–32'],
+    ['Multi 3', 16, '無線機櫃上 → RY3', 'Ch 33–48'], ['Multi 4', 16, 'Box1＋Box2 → RY4', 'Ch 49–64'], ['網路線', '', 'M1（RIO）→ FOH PM10', '']]}));   // 監聽需求表：左邊接線表下面
   // 音控區（觀眾席後方中間）
   add('hft', 'table', 725, 1900, {w:420, h:100});
   add('hb1', 'booth', 725, 1900, {w:120, h:50, label:'PM10', sub:'FOH'}); add('hlp', 'laptop', 585, 1900); add('hrx', 'rx', 875, 1900);
@@ -634,7 +659,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -735,6 +760,16 @@ if (HH && !S.hk2) {   // 場地放大兩倍：你擺好的東西照比例搬過�
   S.modes.forEach(m => { m.items = m.items.map(o => hhMap(o)); });
   S.fixtures = S.fixtures.map(f => hhMap(f, 1));
   S.hk2 = 1;
+}
+if (HH && !S.mlt) {   // 給接線廠商：Multi 線、網路線、訊號走法表、舞台左右標示
+  const d0 = hhItems0().map(o => hhMap(o)), fx = hhFixtures();
+  S.modes.forEach(m => {
+    if (!m.builtin) return;
+    if (!m.items.some(o => o.id === 'hpFlow')) m.items.push(d0.find(o => o.id === 'hpFlow'));
+    hhCables(m.items).forEach(c => { if (!m.items.some(o => o.id === c.id)) m.items.push(c); });
+  });
+  ['h7', 'h8'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(fx.find(f => f.id === id)); });
+  S.mlt = 1;
 }
 let sel = new Set();
 let roomEdit = false, drawMode = false;
@@ -854,6 +889,7 @@ const CABLE = {
   hdmi:{n:'HDMI', c:'#7A4FB5'},
   power:{n:'動力線', c:'#22211F', dash:'14 9'},
   elec:{n:'電力線', c:'#22211F', dash:'0.1 9', dot:1},
+  ...(HH ? {multi:{n:'Multi 16 軌', c:'#0E7490', sw:11}, net:{n:'網路線', c:'#C2410C', sw:6}} : {}),
 };
 const dsh = (k, dash, dot) => k.dot ? ` stroke-dasharray="${dot}"` : k.dash ? ` stroke-dasharray="${dash}"` : '';   // 虛線／點點線
 let drawKind = null;   // null＝畫動線；canon / jack / power＝畫線
@@ -896,7 +932,7 @@ function cableSVG(o) {
   const tag = best > tw + 20 ? `<g transform="translate(${mx},${my})"><rect x="${-tw / 2}" y="${-fs * 0.75}" width="${tw}" height="${fs * 1.5}" rx="${fs * 0.75}" fill="#fff" stroke="${k.c}" stroke-width="1.6"/>${label(txt, fs, k.c)}</g>` : '';
   const dot = q => `<circle cx="${q[0]}" cy="${q[1]}" r="6" fill="#fff" stroke="${k.c}" stroke-width="3"/>`;
   return `<path d="${d}" fill="none" stroke="transparent" stroke-width="30" stroke-linecap="round"/>` +
-    `<path d="${d}" fill="none" stroke="${k.c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${k.dash ? ` stroke-dasharray="${k.dash}"` : ''}/>` +
+    `<path d="${d}" fill="none" stroke="${k.c}" stroke-width="${k.sw || 5}" stroke-linecap="round" stroke-linejoin="round"${k.dash ? ` stroke-dasharray="${k.dash}"` : ''}/>` +
     dot(p[0]) + dot(p[n - 1]) + tag;
 }
 function devAt(q) {   // 手指附近的設備（越近越優先；手機上縮小時範圍會放大）
@@ -1896,6 +1932,7 @@ function trayDefs() {
   ];
   if (isAudio()) return [
     {key:'canon', cable:'canon'}, {key:'jack', cable:'jack'}, {key:'aux', cable:'aux'}, {key:'hdmi', cable:'hdmi'}, {key:'power', cable:'power'}, {key:'elec', cable:'elec'},
+    ...(HH ? [{key:'multi', cable:'multi'}, {key:'net', cable:'net'}] : []),
     {div:1},
     {key:'booth', o:mk('', 'booth', 0, 0)},
     {key:'mic', o:mk('', 'mic', 0, 0)},
