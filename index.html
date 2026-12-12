@@ -297,7 +297,7 @@ const BUMP = {x0:608 + DX, x1:875 + DX, d:150};          // 電視牆往場地�
 const DOOR = {y0:205, y1:395};                 // 左牆入口
 // 從入口下緣繞一圈回到入口上緣，中間留缺口
 const WING = {x1:ROOM.w + 280, y0:860, y1:1360};   // 宏匯：舞台左側（右台音控 CL5、M1、M2 所在）也畫成舞台的一部分
-const WALL = HH ? [[0, STAGE.d], [0, 0], [ROOM.w, 0], [ROOM.w, WING.y0], [WING.x1, WING.y0], [WING.x1, WING.y1], [ROOM.w, WING.y1], [ROOM.w, STAGE.d]] : [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],
+const WALL = HH ? [[0, STAGE.d], [0, 0], [WING.x1, 0], [WING.x1, STAGE.d]] : [[0,DOOR.y1],[0,ROOM.h],[ROOM.w,ROOM.h],
   [ROOM.w,NOOK.o1],[ROOM.w + NOOK.len,NOOK.o1],[ROOM.w + NOOK.len,-NOOK.up],[ROOM.w + NOOK.len - NOOK.w,-NOOK.up],[ROOM.w + NOOK.len - NOOK.w,NOOK.o0],[ROOM.w,NOOK.o0],
   [ROOM.w,0],[BUMP.x1,0],[BUMP.x1,BUMP.d],[BUMP.x0,BUMP.d],[BUMP.x0,0],[0,0],[0,DOOR.y0]];
 const C = {ink:'#22211F', ink2:'#6B675E', blue:'#2F6FD0', red:'#D2402F', hl:'#F2A93B',
@@ -1260,10 +1260,10 @@ function baseSVG(withStore) {
   const store = withStore ? `<g id="storeG"><rect x="${STORE.x}" y="${STORE.y}" width="${STORE.w}" height="${STORE.h}" rx="20" fill="#EFEBE3" stroke="#CFC9BB" stroke-width="2" stroke-dasharray="10 8"/>
       <text class="hand" x="${STORE.x + 20}" y="${STORE.y - 16}" font-size="24" fill="${C.ink2}">收納區 · 這個模式沒擺出來的</text></g>` : '';
   if (HH) return `<rect x="-3000" y="-3000" width="8000" height="8000" fill="#F6F4EE"/>` + store +
-    `<rect x="-200" y="${STAGE.d}" width="${ROOM.w + 400}" height="${ROOM.h - STAGE.d}" fill="#FFFEFB"/>` +
+    `<rect x="-200" y="${STAGE.d}" width="${WING.x1 + 400}" height="${ROOM.h - STAGE.d}" fill="#FFFEFB"/>` +
     `<polygon points="${pts}" fill="#ECE6DA"/>` +
     `<polyline points="${pts}" fill="none" stroke="${C.ink}" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/>` +
-    `<path d="M0 ${STAGE.d}H${ROOM.w}" stroke="${C.ink}" stroke-width="4"/>` +
+    `<path d="M0 ${STAGE.d}H${WING.x1}" stroke="${C.ink}" stroke-width="4"/>` +
     `<text class="hand" x="${ROOM.w / 2}" y="${STAGE.d + 110}" font-size="22" fill="${C.ink2}" text-anchor="middle">↑ 舞台前緣（台高 1.2 公尺）</text>` +
     `<g transform="translate(40,${STAGE.d + 105})"><path d="M0 -7V7M0 0H${100 * HK}M${100 * HK} -7V7" stroke="${C.ink2}" stroke-width="2.2" fill="none"/>` +
     `<text class="hand" x="${100 * HK + 14}" y="8" font-size="22" fill="${C.ink2}">1 公尺</text></g>`;
