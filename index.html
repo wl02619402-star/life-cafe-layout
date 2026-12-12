@@ -555,8 +555,8 @@ function hhCables(it) {
   left.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, ly = 18 + i * 22, lx = b.x0 - 40 - i * 22, mx = mb.x0 + 20 + i * 24;
     cab('hcm' + o.id, 'multi', M, o, [[mx, mb.y0], [mx, ly], [lx, ly], [lx, y], [b.x0, y]], l); });
   const F = g('hb1');
-  if (F) { const fb = B(F), x = mb.x1 - 24, y = Math.max(fb.y0 - 120, STAGE.d + 260);
-    cab('hcnet', 'net', M, F, [[x, mb.y1], [x, y], [(fb.x0 + fb.x1) / 2, y], [(fb.x0 + fb.x1) / 2, fb.y0]], '網路線 → FOH PM10'); }
+  if (F) { const fb = B(F), x = mb.x1 + 16, y = Math.max(fb.y0 - 120, STAGE.d + 260);
+    cab('hcnet', 'net', M, F, [[mb.x1, (mb.y0 + mb.y1) / 2], [x, (mb.y0 + mb.y1) / 2], [x, y], [(fb.x0 + fb.x1) / 2, y], [(fb.x0 + fb.x1) / 2, fb.y0]], '網路線 → FOH PM10'); }
   return out;
 }
 function hhFixtures0() {   // Zepp New Taipei 舞台：兩側邊幕、標示
@@ -607,8 +607,8 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   [250, 560, 890, 1200].forEach((x, i) => add('hff' + i, 'ff', x, 985));
   add('hsd1', 'side', 110, 760); add('hsd2', 'side', 110, 860); add('hsd3', 'side', 1340, 760); add('hsd4', 'side', 1340, 860);
   add('hm1r', 'rack', 1550, 500, {w:130, h:64, label:'M1 機櫃', sub:'RY1–4・RY6'});
-  add('hmx', 'monx', 1550, 620, {w:130, h:64, label:'CL5 監聽台', sub:'Monitor'});
-  add('hm2r', 'rack', 1550, 740, {w:130, h:64, label:'M2 機櫃', sub:'RY2（PM10）'});
+  add('hmx', 'monx', 1550, 595, {w:130, h:64, label:'CL5 監聽台', sub:'Monitor'});
+  add('hm2r', 'rack', 1550, 534, {w:130, h:64, label:'M2 機櫃', sub:'RY2（PM10）'});
   // 接線盒（顏色對應旁邊的接線表）
   add('hsb1', 'sbox', 130, 160, {w:120, h:56, label:'RY1', sub:'Ch 1–16', color:box('RY1')});
   add('hsb4', 'sbox', 130, 640, {w:120, h:56, label:'16CH Box1', sub:'Ch 49–57', color:box('Box1')});
@@ -659,7 +659,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -770,6 +770,19 @@ if (HH && !S.mlt) {   // 給接線廠商：Multi 線、網路線、訊號走法�
   });
   ['h7', 'h8'].forEach(id => { if (!S.fixtures.some(f => f.id === id)) S.fixtures.push(fx.find(f => f.id === id)); });
   S.mlt = 1;
+}
+if (HH && !S.rk2) {   // M1、M2 機櫃放在一起，CL5 在旁邊；網路線改走機櫃右邊
+  S.modes.forEach(m => {
+    if (!m.builtin) return;
+    const g = id => m.items.find(o => o.id === id), M = g('hm1r');
+    if (!M) return;
+    const m2 = g('hm2r'), cl = g('hmx');
+    if (m2 && m2.x === 3000 && m2.y === 1480) { m2.x = M.x; m2.y = M.y + 68; }
+    if (cl && cl.x === 3000 && cl.y === 1240) { cl.x = M.x; cl.y = M.y + 190; }
+    const i = m.items.findIndex(o => o.id === 'hcnet');
+    if (i >= 0) { const n = hhCables(m.items).find(o => o.id === 'hcnet'); if (n) m.items[i] = n; }
+  });
+  S.rk2 = 1;
 }
 let sel = new Set();
 let roomEdit = false, drawMode = false;
