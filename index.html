@@ -94,6 +94,9 @@ button.brand{background:none;border:0;color:inherit;cursor:pointer;display:flex;
 .banner button{background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px;font-weight:600;font-size:14px}
 .banner.red{background:var(--red)}
 .hidden{display:none!important}
+.zsep{height:1px;background:var(--rule);margin:2px 6px}
+.zoom .ib.on{background:var(--ink);color:#fff}
+svg.measuring{cursor:crosshair}
 
 /* context toolbar */
 #ctx{position:absolute;display:flex;gap:4px;background:var(--ink);color:#fff;border-radius:12px;padding:4px;
@@ -214,7 +217,7 @@ body.editing #laySel,body.editing #ctx{display:none}
         <g id="layFx"></g>
         <g id="layItems"><g id="lPath"></g><g id="lChair"></g><g id="lFurn"></g><g id="lCab"></g><g id="lEq"></g><g id="lText"></g></g>
         <g id="layDraft"></g>
-        <g id="laySel"></g>
+        <g id="laySel"></g><g id="layMeas"></g>
       </g>
     </svg>
     <div id="stats"></div>
@@ -226,7 +229,10 @@ body.editing #laySel,body.editing #ctx{display:none}
       <button class="ib" id="zIn" title="放大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg></button>
       <button class="ib" id="zFit" title="看整個場地"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg></button>
       <button class="ib" id="zOut" title="縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+      <span class="zsep"></span>
+      <button class="ib" id="bMeas" title="量距離"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 15.5 15.5 3.5l5 5-12 12z"/><path d="M7 12l2 2M10 9l1.5 1.5M13 6l2 2"/></svg></button>
     </div>
+    <div id="bnMeas" class="banner hidden"><span>量距離：在場地上從一點拉到另一點</span><button id="bMeasX">完成</button></div>
   </main>
   <footer><div class="tray" id="tray"></div></footer>
 </div>
@@ -1196,9 +1202,9 @@ function renderSel() {
     h += '</g>';
   }
   if (drag && drag.guides) {   // 對齊輔助線
-    const {bx, by, o} = drag.guides, st = `stroke="${C.hl}" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"`;
-    if (bx) h += `<line x1="${o.x}" y1="${Math.min(o.y, bx.y) - 40}" x2="${o.x}" y2="${Math.max(o.y, bx.y) + 40}" ${st}/>`;
-    if (by) h += `<line x1="${Math.min(o.x, by.x) - 40}" y1="${o.y}" x2="${Math.max(o.x, by.x) + 40}" y2="${o.y}" ${st}/>`;
+    const {vx, hy} = drag.guides, st = `stroke="#E5484D" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"`, e = 20 / s;
+    if (vx) h += `<line x1="${vx.x}" y1="${vx.y0 - e}" x2="${vx.x}" y2="${vx.y1 + e}" ${st}/>`;
+    if (hy) h += `<line x1="${hy.x0 - e}" y1="${hy.y}" x2="${hy.x1 + e}" y2="${hy.y}" ${st}/>`;
   }
   if (drag && drag.type === 'rs' && drag.o && drag.o.t !== 'text') {
     const o = drag.o, sz = size(o), b = aabb([o]), fs = 15 / s;
@@ -1297,7 +1303,7 @@ function renderAll() {
    ========================================================= */
 const cam = {s:1, tx:0, ty:0};
 let camTouched = false;
-function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); }
+function applyCam() { world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); if (meas) drawMeas(); }
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const narrow = W / H < 1.25;
@@ -1353,12 +1359,14 @@ svg.addEventListener('pointerdown', e => {
   if (ptrs.size === 2) {
     if (drag && drag.moved) finishDrag();
     drag = null; marq = null; draft = null; $('#layDraft').innerHTML = ''; world.classList.remove('live');
+    if (meas && meas.live) { meas = null; drawMeas(); }
     startPinch(); renderSel(); return;
   }
   if (ptrs.size > 2) return;
   const sp = local(e), w = toW(sp);
   if (e.button === 1 || spaceDown) { drag = {type:'pan', sp, cam:{...cam}}; return; }
   if (drawMode) { draft = [w.map(Math.round)]; return; }
+  if (measMode) { meas = {a:w, b:w, live:true}; drawMeas(); return; }
   const hEl = e.target.closest('[data-h]');
   if (hEl && sel.size === 1) {
     const o = selObjs()[0];
@@ -1398,6 +1406,7 @@ svg.addEventListener('pointermove', e => {
     return;
   }
   const w = toW(sp);
+  if (meas && meas.live) { meas.b = magnet(w); drawMeas(); return; }
   if (draft) {
     const l = draft[draft.length - 1];
     if (Math.hypot(w[0] - l[0], w[1] - l[1]) > 6) { draft.push(w.map(Math.round)); const dc = drawKind ? CABLE[drawKind].c : C.red, dd = drawKind ? (CABLE[drawKind].dash || 'none') : '16 11'; $('#layDraft').innerHTML = `<path d="${smooth(draft)}" fill="none" stroke="${dc}" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/><path d="${rounded(drawKind ? cableFromDraft(draft).pts : straighten(draft))}" fill="none" stroke="${dc}" stroke-width="${drawKind ? 5 : 4}" stroke-dasharray="${dd}" stroke-linecap="round"/>`; }
@@ -1423,17 +1432,26 @@ svg.addEventListener('pointermove', e => {
   if (drag.type === 'move') {
     let dx = r5(w[0] - drag.w[0]), dy = r5(w[1] - drag.w[1]);
     drag.guides = null;
-    if (isAudio() && drag.orig.length === 1 && drag.orig[0].o.t !== 'path') {   // 音控：靠近別的設備的中線就自動對齊，畫一條輔助線
-      const {o, x, y} = drag.orig[0], tol = 9 / cam.s, cx = x + dx, cy = y + dy;
+    const mv = drag.orig.filter(m => m.o.t !== 'path' && sel.has(m.o.id));
+    if (mv.length && !e.altKey) {   // 靠近別的東西的邊或中線就自動對齊，畫一條輔助線（按住 Option 可以不吸）
+      if (!drag.tg) {   // 開始拖的時候算一次：其他東西的左中右、上中下
+        const moving = new Set(drag.orig.map(m => m.o));
+        const pool = roomEdit ? S.fixtures : [...items(), ...(isAudio() && AZ !== 1 ? [] : S.fixtures.filter(f => f.k !== 'label'))];
+        drag.tg = pool.filter(q => !moving.has(q) && q.t !== 'path' && !isStored(q)).map(q => aabb([q]));
+        mv.forEach(m => m.box = aabb([m.o]));
+        drag.mb = mv.reduce((a, m) => ({x0:Math.min(a.x0, m.box.x0), y0:Math.min(a.y0, m.box.y0), x1:Math.max(a.x1, m.box.x1), y1:Math.max(a.y1, m.box.y1)}), {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity});
+      }
+      const B = drag.mb, tol = 8 / cam.s, three = (a, b) => [a, (a + b) / 2, b];
+      const mxs = three(B.x0 + dx, B.x1 + dx), mys = three(B.y0 + dy, B.y1 + dy);
       let bx = null, by = null;
-      items().forEach(q => {
-        if (q === o || q.t === 'path' || isStored(q)) return;
-        if (Math.abs(q.x - cx) < tol && (!bx || Math.abs(q.x - cx) < Math.abs(bx.x - cx))) bx = q;
-        if (Math.abs(q.y - cy) < tol && (!by || Math.abs(q.y - cy) < Math.abs(by.y - cy))) by = q;
+      drag.tg.forEach(t => {
+        three(t.x0, t.x1).forEach(v => mxs.forEach(m => { const d = v - m; if (Math.abs(d) < tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = {d, v, t}; }));
+        three(t.y0, t.y1).forEach(v => mys.forEach(m => { const d = v - m; if (Math.abs(d) < tol && (!by || Math.abs(d) < Math.abs(by.d))) by = {d, v, t}; }));
       });
-      if (bx) dx = bx.x - x;
-      if (by) dy = by.y - y;
-      drag.guides = {bx, by, o};
+      if (bx) dx += bx.d;
+      if (by) dy += by.d;
+      const nb = {x0:B.x0 + dx, y0:B.y0 + dy, x1:B.x1 + dx, y1:B.y1 + dy};
+      drag.guides = {vx:bx && {x:bx.v, y0:Math.min(nb.y0, bx.t.y0), y1:Math.max(nb.y1, bx.t.y1)}, hy:by && {y:by.v, x0:Math.min(nb.x0, by.t.x0), x1:Math.max(nb.x1, by.t.x1)}};
     }
     drag.orig.forEach(({o, x, y}) => { o.x = x + dx; o.y = y + dy; });
   } else if (drag.type === 'rot') {
@@ -1472,6 +1490,62 @@ svg.addEventListener('pointermove', e => {
   roomEdit ? renderFx() : renderItems();
   renderSel();
 });
+// 對齊／平均分開：群組算一個，桌子旁的椅子跟著桌子走，線不算
+function alignUnits(list) {
+  const set = new Set(list.filter(o => o.t !== 'path')), chairs = new Set();
+  set.forEach(o => { if (!o.k) chairsOf(o).forEach(c => { if (c !== o) chairs.add(c); }); });
+  const units = new Map();
+  set.forEach(o => { if (chairs.has(o) && !(o.g)) return; const k = o.g || o.id; if (!units.has(k)) units.set(k, []); units.get(k).push(o); });
+  return [...units.values()].map(objs => ({objs, move:[...new Set(objs.flatMap(o => [o, ...(o.k ? [] : chairsOf(o))]))], b:aabb(objs)}));
+}
+function doAlign(list, k) {
+  const U = alignUnits(list); if (U.length < 2) return;
+  snap();
+  const all = U.reduce((a, u) => ({x0:Math.min(a.x0, u.b.x0), y0:Math.min(a.y0, u.b.y0), x1:Math.max(a.x1, u.b.x1), y1:Math.max(a.y1, u.b.y1)}), {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity});
+  const mv = (u, dx, dy) => u.move.forEach(o => { o.x = Math.round(o.x + dx); o.y = Math.round(o.y + dy); });
+  const cx = b => (b.x0 + b.x1) / 2, cy = b => (b.y0 + b.y1) / 2;
+  if (k === 'l') U.forEach(u => mv(u, all.x0 - u.b.x0, 0));
+  if (k === 'r') U.forEach(u => mv(u, all.x1 - u.b.x1, 0));
+  if (k === 'c') U.forEach(u => mv(u, cx(all) - cx(u.b), 0));
+  if (k === 't') U.forEach(u => mv(u, 0, all.y0 - u.b.y0));
+  if (k === 'b') U.forEach(u => mv(u, 0, all.y1 - u.b.y1));
+  if (k === 'm') U.forEach(u => mv(u, 0, cy(all) - cy(u.b)));
+  if (k === 'dh' || k === 'dv') {   // 頭尾不動，中間的間隔一樣寬
+    const H = k === 'dh', lo = H ? 'x0' : 'y0', hi = H ? 'x1' : 'y1';
+    U.sort((a, b) => (a.b[lo] + a.b[hi]) - (b.b[lo] + b.b[hi]));
+    const total = U.reduce((t, u) => t + u.b[hi] - u.b[lo], 0), gap = (all[hi] - all[lo] - total) / (U.length - 1);
+    let at = all[lo];
+    U.forEach(u => { const d = at - u.b[lo]; mv(u, H ? d : 0, H ? 0 : d); at += u.b[hi] - u.b[lo] + gap; });
+  }
+  save(); renderAll();
+  toast({l:'靠左對齊了', r:'靠右對齊了', c:'左右置中了', t:'靠上對齊了', b:'靠下對齊了', m:'上下置中了', dh:'左右間隔一樣了', dv:'上下間隔一樣了'}[k]);
+}
+// 量距離：世界座標是公分，宏匯整個放大 HK 倍、LIFE 音控模式放大 AZ 倍，要換回真的公尺
+let measMode = false, meas = null;
+const realScale = () => HK * (isAudio() ? AZ : 1);
+function magnet(w) {   // 終點靠近水平／垂直就拉直
+  const [ax, ay] = meas.a, dx = w[0] - ax, dy = w[1] - ay, t = 6 / cam.s;
+  return Math.abs(dy) < t * 2 && Math.abs(dx) > t * 4 ? [w[0], ay] : Math.abs(dx) < t * 2 && Math.abs(dy) > t * 4 ? [ax, w[1]] : w;
+}
+function drawMeas() {
+  const L = $('#layMeas');
+  if (!meas) { L.innerHTML = ''; return; }
+  const s = cam.s, [ax, ay] = meas.a, [bx, by] = meas.b, d = Math.hypot(bx - ax, by - ay) / realScale();
+  const t = d >= 100 ? `${(d / 100).toFixed(d >= 1000 ? 1 : 2)} 公尺` : `${Math.round(d)} 公分`;
+  const fs = 15 / s, tw = ([...t].length * 0.62 + 1.2) * fs, mx = (ax + bx) / 2, my = (ay + by) / 2;
+  const ang = Math.atan2(by - ay, bx - ax), nx = -Math.sin(ang) * 8 / s, ny = Math.cos(ang) * 8 / s;
+  const st = `stroke="#E5484D" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round"`;
+  L.innerHTML = `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" ${st}/>` +
+    `<line x1="${ax - nx}" y1="${ay - ny}" x2="${ax + nx}" y2="${ay + ny}" ${st}/><line x1="${bx - nx}" y1="${by - ny}" x2="${bx + nx}" y2="${by + ny}" ${st}/>` +
+    `<g transform="translate(${mx},${my - 18 / s})"><rect x="${-tw / 2}" y="${-fs * 0.95}" width="${tw}" height="${fs * 1.75}" rx="${6 / s}" fill="#E5484D"/>` +
+    `<text y="${fs * 0.33}" font-size="${fs}" fill="#fff" text-anchor="middle" font-weight="600" font-family="-apple-system,'PingFang TC',sans-serif">${t}</text></g>`;
+}
+function setMeas(on) {
+  measMode = on; meas = null; drawMeas();
+  if (on) { drawMode = false; drawKind = null; sel.clear(); closePop(); }
+  $('#bMeas').classList.toggle('on', on); $('#bnMeas').classList.toggle('hidden', !on); svg.classList.toggle('measuring', on);
+  renderAll();
+}
 function finishDrag(d = drag) {
   world.classList.remove('live');
   if (d && d.moved) { save(); renderStats(); }
@@ -1480,6 +1554,7 @@ function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
   if (pinch) { if (ptrs.size < 2) pinch = null; return; }
+  if (meas && meas.live) { meas.live = false; if (Math.hypot(meas.b[0] - meas.a[0], meas.b[1] - meas.a[1]) < 3) meas = null; drawMeas(); return; }
   if (draft) {
     if (draft.length > (drawKind ? 1 : 3) && e.type !== 'pointercancel') {
       snap();
@@ -1554,6 +1629,15 @@ const IC = {
   ungroup:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
   pick:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11"/>',
   rows:'<path d="M5 6h2M11 6h2M17 6h2M5 12h2M11 12h2M17 12h2M5 18h2M11 18h2M17 18h2"/>',
+  align:'<path d="M4 4v16"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="7" height="4" rx="1"/>',
+  al:'<path d="M4 3v18"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="7" height="4" rx="1"/>',
+  ac:'<path d="M12 3v18"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/>',
+  ar:'<path d="M20 3v18"/><rect x="5" y="6" width="12" height="4" rx="1"/><rect x="10" y="14" width="7" height="4" rx="1"/>',
+  at:'<path d="M3 4h18"/><rect x="6" y="7" width="4" height="12" rx="1"/><rect x="14" y="7" width="4" height="7" rx="1"/>',
+  am:'<path d="M3 12h18"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/>',
+  ab:'<path d="M3 20h18"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/>',
+  dh:'<path d="M3 4v16M21 4v16"/><rect x="9.5" y="7" width="5" height="10" rx="1"/>',
+  dv:'<path d="M4 3h16M4 21h16"/><rect x="7" y="9.5" width="10" height="5" rx="1"/>',
   pin:'<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11Z"/><circle cx="12" cy="10" r="2"/>',
   front:'<path d="M12 20V8"/><path d="m6 13 6-6 6 6"/><path d="M5 4h14"/>',
 };
@@ -1575,6 +1659,7 @@ function renderCtx() {
     const g0 = list[0].g, whole = g0 && list.every(o => o.g === g0) && list.length === gids(list[0].id).length;
     B.push(whole ? ['ungroup', '解散群組'] : ['group', '設成群組']);
   }
+  if (alignUnits(list).length > 1) B.push(['align', '對齊']);
   if (!roomEdit) B.push(['pick', pickMode ? '選好了' : '多選']);
   B.push(['dup', '複製']);
   if (allStored && !roomEdit) B.push(['out', '擺出來']);
@@ -1600,6 +1685,12 @@ $('#ctx').addEventListener('click', e => {
   const a = b.dataset.a, picked = selObjs();
   if (a === 'text') return editText(picked[0]);
   if (a === 'rows') return tidyRows(picked);
+  if (a === 'align') {
+    const n = alignUnits(picked).length, A = (icon, label, k) => ({icon, label, fn:() => doAlign(picked, k)});
+    menu(b, [A('al', '靠左對齊', 'l'), A('ac', '左右置中', 'c'), A('ar', '靠右對齊', 'r'), {hr:1}, A('at', '靠上對齊', 't'), A('am', '上下置中', 'm'), A('ab', '靠下對齊', 'b'),
+      ...(n > 2 ? [{hr:1}, A('dh', '左右平均分開', 'dh'), A('dv', '上下平均分開', 'dv')] : [])]);
+    return;
+  }
   if (a === 'kind') {
     const o = picked[0], ks = Object.keys(CABLE); snap();
     o.cable = ks[(ks.indexOf(o.cable) + 1) % ks.length];
@@ -1971,6 +2062,8 @@ $('#bRoomDone').addEventListener('click', toggleRoom);
 $('#bRoom').addEventListener('click', toggleRoom);
 document.querySelectorAll('button[title]').forEach(b => b.setAttribute('aria-label', b.title));
 $('#bDrawX').addEventListener('click', () => { drawMode = false; drawKind = null; renderAll(); });
+$('#bMeas').addEventListener('click', () => setMeas(!measMode));
+$('#bMeasX').addEventListener('click', () => setMeas(false));
 $('#bUndo').addEventListener('click', undo);
 $('#bRedo').addEventListener('click', redo);
 $('#zIn').addEventListener('click', () => zoomAt(1.25, stage.clientWidth / 2, stage.clientHeight / 2));
@@ -2234,7 +2327,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if (e.key === 'Escape') { sel.clear(); drawMode = false; closePop(); renderAll(); return; }
+  if (e.key === 'Escape') { if (measMode) return setMeas(false); sel.clear(); drawMode = false; closePop(); renderAll(); return; }
   if (!sel.size) return;
   const btn = k => { const b = $(`#ctx [data-a="${k}"]`); if (b) b.click(); };
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); btn('del'); }
