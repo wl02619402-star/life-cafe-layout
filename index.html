@@ -599,9 +599,9 @@ const PATCH = [   // 照廠商的 Patch 表：接線盒、位置、顏色、[RIO
     ['RY1-5',5,'snare bottom','sm57'],['RY1-6',6,'16" Tom','Tom mic +48v'],['RY1-7',7,'Snare Trigger',''],['RY1-8',8,'tom1','e904'],
     ['RY1-9',9,'tom2','e904'],['RY1-10',10,'tom3','e904'],['RY1-11',11,'tom4','e904'],['RY1-12',12,'Hi Hat','451b +48v'],
     ['RY1-13',13,'OH L','c414 +48v'],['RY1-14',14,'OH R','c414 +48v'],['RY1-15',15,'Bass','J48 +48v'],['RY1-16',16,'AG','自帶DI +48v']]},
-  {id:'Box1', where:'舞台右・鼓側', color:'#D9E8CF', x:-420, y:930, title:'16CH Box1 → RY4-1～9', rows:[
+  {id:'Box1', where:'舞台右・鼓側', color:'#D9E8CF', x:-420, y:930, title:'16CH Box1 → RY4-1～8', rows:[
     ['RY4-1',49,'Tom1 Trigger',''],['RY4-2',50,'Tom2 Trigger',''],['RY4-3',51,'Tom3 Trigger',''],['RY4-4',52,'Tom4 Trigger',''],
-    ['RY4-5',53,'Dr.cue','sm58'],['RY4-6',54,'Dr.click','J48 +48v'],['RY4-7',55,'Choir1','451b +48v'],['RY4-8',56,'Choir2','451b +48v'],['RY4-9',57,'M. Talk','']]},
+    ['RY4-5',53,'Dr.cue','sm58'],['RY4-6',54,'Dr.click','J48 +48v'],['RY4-7',55,'Choir1','451b +48v'],['RY4-8',56,'Choir2','451b +48v']]},
   {id:'RY2', where:'舞台左・KB 側', color:'#F8DCC4', x:1880, y:300, rows:[
     ['RY2-1',17,'EG1 L','自帶 Iso'],['RY2-2',18,'EG1 R','自帶 Iso'],['RY2-3',19,'EG2 L','自帶 Iso'],['RY2-4',20,'EG2 R','自帶 Iso'],
     ['RY2-5',21,'KB1 L (Korg)','Contryman 85s +48v'],['RY2-6',22,'KB1 R (Korg)','Contryman 85s +48v'],['RY2-7',23,'KB2 L (MODX 8)','Contryman 85s +48v'],['RY2-8',24,'KB2 R (MODX 8)','Contryman 85s +48v'],
@@ -611,8 +611,8 @@ const PATCH = [   // 照廠商的 Patch 表：接線盒、位置、顏色、[RIO
     ['RY3-1',33,'WS1',''],['RY3-2',34,'WS2',''],['RY3-3',35,'WS3',''],['RY3-4',36,'WS4',''],['RY3-5',37,'WS5',''],['RY3-6',38,'WS6',''],
     ['RY3-7',39,'WS7',''],['RY3-8',40,'WS8','(Pack)'],['RY3-9',41,'WS9','(Pack)'],['RY3-10',42,'WS10','(Pack)'],['RY3-11',43,'WS11','(Pack)'],
     ['RY3-12',44,'WS12',''],['RY3-13',45,'WS13','禾田AD'],['RY3-14',46,'WS14','禾田AD'],['RY3-15',47,'WS15','禾田AD'],['RY3-16',48,'WS16','禾田AD']]},
-  {id:'Box2', where:'舞台左・機櫃上', color:'#D9E8CF', x:1880, y:1460, title:'16CH Box2 → RY4-10～16', rows:[
-    ['RY4-10',58,'WS17/violin1','教會 Sennheiser'],['RY4-11',59,'WS18/violin2','教會 Sennheiser'],['RY4-12',60,'WS19/cello1','教會 Sennheiser'],['RY4-13',61,'WS20/cello2','教會 Sennheiser'],
+  {id:'Box2', where:'舞台左・機櫃上', color:'#D9E8CF', x:1880, y:1460, title:'16CH Box2 → RY4-9～16', rows:[
+    ['RY4-9',57,'M. Talk',''],['RY4-10',58,'WS17/violin1','教會 Sennheiser'],['RY4-11',59,'WS18/violin2','教會 Sennheiser'],['RY4-12',60,'WS19/cello1','教會 Sennheiser'],['RY4-13',61,'WS20/cello2','教會 Sennheiser'],
     ['RY4-14',62,'DrumBoy snare1','e904+TA80'],['RY4-15',63,'DrumBoy snare2','e904+TA80'],['RY4-16',64,'18" Tom','Tom mic +48v']]},
   {id:'M2', where:'機櫃 M2・PM10 專用', color:'#F0B37A', x:1880, y:1790, title:'M2 · RY2-1～16', foot:'※ 另外經 M1 RY6-2～6 送到 CL5 Omni In 2～6', rows:[
     ['RY2-1','','PPT L',''],['RY2-2','','PPT R',''],['RY2-3','','Arena L',''],['RY2-4','','Arena R',''],['RY2-5','','BGM L',''],['RY2-6','','BGM R',''],
@@ -633,10 +633,10 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   add('hm2r', 'rack', 1550, 595, {w:130, h:64, label:'M2 機櫃', sub:'RY2（PM10）'});
   // 接線盒（顏色對應旁邊的接線表）
   add('hsb1', 'sbox', 130, 160, {w:120, h:56, label:'RY1', sub:'Ch 1–16', color:box('RY1')});
-  add('hsb4', 'sbox', 130, 640, {w:120, h:56, label:'16CH Box1', sub:'Ch 49–57', color:box('Box1')});
+  add('hsb4', 'sbox', 130, 640, {w:120, h:56, label:'16CH Box1', sub:'Ch 49–56', color:box('Box1')});
   add('hrk', 'rack', 1330, 150, {w:150, h:70, label:'無線機櫃', sub:'WS1–20'});
   add('hsb3', 'sbox', 1330, 235, {w:150, h:50, label:'RY3', sub:'Ch 33–48', color:box('RY3')});
-  add('hsb5', 'sbox', 1330, 300, {w:150, h:50, label:'16CH Box2', sub:'Ch 58–64', color:box('Box2')});
+  add('hsb5', 'sbox', 1330, 300, {w:150, h:50, label:'16CH Box2', sub:'Ch 57–64', color:box('Box2')});
   add('hsb2', 'sbox', 1330, 560, {w:120, h:56, label:'RY2', sub:'Ch 17–32', color:box('RY2')});
   // 舞台右：鼓組與周邊
   add('hk1', 'kit', 380, 400, {w:150, h:110, label:'Drums', sub:'Ch 1–14・49–52'});
@@ -681,7 +681,7 @@ const BUILTIN = HH ? [{id:'wire', name:'線路架設', kind:'audio'}] : [
   {id:'audio', name:'音控架設', kind:'audio'},
 ];
 function defaults() {
-  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, rk3:1, cl1:1, net2:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
+  if (HH) return {v:1, cur:'wire', m12:1, m2p:1, m2f:1, mxc:1, mlt:1, rk2:1, rk3:1, cl1:1, net2:1, bx8:1, hk2:1, fixtures:hhFixtures(), modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:hhItems()}))};
   return {v:1, cur:'orig', fixtures:defaultFixtures(),
     modes:BUILTIN.map(m => ({id:m.id, name:m.name, builtin:1, kind:m.kind, items:m.kind === 'audio' ? audioItems(null) : defaultItems(m.id)}))};
 }
@@ -817,6 +817,21 @@ if (HH && !S.cl1) {   // 舞台清乾淨、邊幕拿掉、右台三台框起來�
     stackCards(m.items);
   });
   S.cl1 = 1;
+}
+if (HH && !S.bx8) {   // Box1 = RY4-1～8、Box2 = RY4-9～16（M. Talk 改到 Box2）
+  S.modes.forEach(m => {
+    const g = id => m.items.find(o => o.id === id), b1 = g('hpBox1'), b2 = g('hpBox2');
+    if (b1 && b2) {
+      const i = b1.rows.findIndex(r => r[0] === 'RY4-9');
+      if (i >= 0 && !b2.rows.some(r => r[0] === 'RY4-9')) b2.rows.unshift(b1.rows.splice(i, 1)[0]);
+      b1.title = '16CH Box1 → RY4-1～8'; b2.title = '16CH Box2 → RY4-9～16';
+      [b1, b2].forEach(o => { const y0 = o.y - o.h / 2; o.h = o.rows.length * 30 + 66 + (o.foot ? 34 : 0); o.y = y0 + o.h / 2; });
+    }
+    const s4 = g('hsb4'), s5 = g('hsb5');
+    if (s4 && s4.sub === 'Ch 49–57') s4.sub = 'Ch 49–56';
+    if (s5 && s5.sub === 'Ch 58–64') s5.sub = 'Ch 57–64';
+  });
+  S.bx8 = 1;
 }
 if (HH && !S.net2) {   // 網路線重拉：從 M1 右邊出來往下到 FOH，不穿過機櫃
   S.modes.forEach(m => {
