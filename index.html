@@ -1497,8 +1497,8 @@ function renderList() {   // 音控架設：設備清單放在畫面右邊，不
   const a = isAudio() && !roomEdit, g = $('#gear');
   $('#storeG').style.display = a ? 'none' : '';
   setHTML($('#layList'), '');
-  g.classList.toggle('hidden', !a);
-  if (!a) return;
+  g.classList.toggle('hidden', !a || HH);   // 宏匯不用設備清單
+  if (!a || HH) return;
   if (!g.dataset.init) { g.dataset.init = 1; if (HH || stage.clientWidth < 760 || (VIEW && stage.clientWidth / stage.clientHeight < 1.2)) g.classList.add('fold'); }   // 手機、直拿的 iPad 唯讀：先收起來，點標題打開   // 手機先收起來，點標題打開
   const m = mode(), rows = gearList(m), done = m.done || {}, nDone = rows.filter(r => done[r.key]).length;
   setHTML(g, `<div class="gh" data-fold><b>設備清單</b><span>${nDone}/${rows.length} · 點標題收合</span></div>` + rows.map(r =>
