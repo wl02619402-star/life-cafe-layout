@@ -361,6 +361,7 @@ const FXK = {box:'方塊', zone:'藍框區', dash:'虛線區', pillar:'柱子', 
 const LAYER = {path:'lPath', chair:'lChair', soft:'lChair', stool:'lChair', text:'lText', v:'lEq', kb:'lEq', ins:'lEq', drum:'lEq', laptop:'lEq', spk:'lEq', mic:'lEq', rx:'lEq', di:'lEq', pw:'lEq', phone:'lEq', outlet:'lEq', booth:'lEq', photo:'lEq', main:'lEq', mon:'lEq', kit:'lEq', sbox:'lEq', sub:'lEq', ff:'lEq', side:'lEq', monx:'lEq', src:'lEq', rack:'lEq', patch:'lText', mixc:'lText'};
 
 const $ = s => document.querySelector(s);
+const setHTML = (el, h) => { if (el._h !== h) { el.innerHTML = h; el._h = h; } };   // 內容沒變就不重畫，拖曳時才不會卡
 const svg = $('#svg'), world = $('#world'), stage = $('#stage');
 const uid = () => Math.random().toString(36).slice(2, 9);
 const r5 = v => Math.round(v / 5) * 5;
@@ -1351,9 +1352,9 @@ function renderItems() {
   if (openCard && !popAt) { const n = nodes.get(openCard); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 展開的表蓋在最上面
   numSVG();
   const lp = $('#layPop'), c = popAt && openCard && obj(openCard), b = popAt && obj(popAt);
-  if (!c || !b) { lp.innerHTML = ''; return; }
+  if (!c || !b) { setHTML(lp, ''); return; }
   const bb = bounds(b), y = b.y + bb.y1 + 24 + c.h / 2;
-  lp.innerHTML = `<g transform="translate(${b.x} ${y})"><rect x="${-c.w / 2 - 6}" y="${-c.h / 2 - 6}" width="${c.w + 12}" height="${c.h + 12}" rx="16" fill="#000" opacity=".18"/>${itemSVG({...c, pin:1})}</g>`;
+  setHTML(lp, `<g transform="translate(${b.x} ${y})"><rect x="${-c.w / 2 - 6}" y="${-c.h / 2 - 6}" width="${c.w + 12}" height="${c.h + 12}" rx="16" fill="#000" opacity=".18"/>${itemSVG({...c, pin:1})}</g>`);
 }
 function renderFx() {
   const seen = new Set(), lay = $('#layFx');
@@ -1458,15 +1459,15 @@ function listSVG(m, x = STORE.x, y = STORE.y) {
 function renderList() {   // 音控架設：設備清單放在畫面右邊，不佔場地圖的位置
   const a = isAudio() && !roomEdit, g = $('#gear');
   $('#storeG').style.display = a ? 'none' : '';
-  $('#layList').innerHTML = '';
+  setHTML($('#layList'), '');
   g.classList.toggle('hidden', !a);
   if (!a) return;
   if (!g.dataset.init) { g.dataset.init = 1; if (stage.clientWidth < 760 || (VIEW && stage.clientWidth / stage.clientHeight < 1.2)) g.classList.add('fold'); }   // 手機、直拿的 iPad 唯讀：先收起來，點標題打開   // 手機先收起來，點標題打開
   const m = mode(), rows = gearList(m), done = m.done || {}, nDone = rows.filter(r => done[r.key]).length;
-  g.innerHTML = `<div class="gh" data-fold><b>設備清單</b><span>${nDone}/${rows.length} · 點標題收合</span></div>` + rows.map(r =>
+  setHTML(g, `<div class="gh" data-fold><b>設備清單</b><span>${nDone}/${rows.length} · 點標題收合</span></div>` + rows.map(r =>
     `<div class="gr${done[r.key] ? ' on' : ''}" data-row="${r.key}"><i></i>` +
     (r.color ? `<svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${r.color}" stroke-width="4" stroke-linecap="round"${dsh(r, '7 5', '0.1 6')}/></svg>` : '') +
-    `<span class="nm">${esc(r.name)}</span><span class="ct">× ${r.n}</span></div>`).join('');
+    `<span class="nm">${esc(r.name)}</span><span class="ct">× ${r.n}</span></div>`).join(''));
 }
 $('#gear').addEventListener('click', e => {
   if (e.target.closest('[data-fold]')) { $('#gear').classList.toggle('fold'); return; }
@@ -1479,7 +1480,7 @@ function legendHTML() {
   return '<span class="lgd">' + usedCables().map(k => `<span><svg width="28" height="10" viewBox="0 0 28 10"><path d="M2 5H26" stroke="${k.c}" stroke-width="4" stroke-linecap="round"${dsh(k, '7 5', '0.1 6')}/></svg>${k.n}</span>`).join('') + '</span>';
 }
 function renderStats() {
-  if (isAudio()) { $('#stats').innerHTML = legendHTML(); return; }
+  if (isAudio()) { setHTML($('#stats'), legendHTML()); return; }
   const its = items();
   const inRoom = its.filter(o => !isStored(o)), st = its.filter(isStored);
   const cnt = (l, ...ts) => l.filter(o => ts.includes(o.t)).length;
@@ -1488,7 +1489,7 @@ function renderStats() {
   let h = `<b>${seats}</b> 個座位<span class="sep"></span><b>${tables}</b> 張桌子`;
   const sc = cnt(st, 'chair', 'soft', 'stool'), stb = cnt(st, 'table', 'long', 'high');
   if (sc || stb) h += `<br>收納區：${sc ? `椅子 ${sc}` : ''}${sc && stb ? '、' : ''}${stb ? `桌子 ${stb}` : ''}`;
-  $('#stats').innerHTML = h;
+  setHTML($('#stats'), h);
 }
 function renderTabs() {
   $('#tabs').innerHTML = S.modes.map(m => `<button class="tab${m.id === S.cur ? ' on' : ''}" data-m="${m.id}">${esc(m.name)}${m.id === S.cur ? '<span class="chev">▾</span>' : ''}</button>`).join('') +
@@ -2415,16 +2416,16 @@ async function copyView() {   // 把別人分享的模式加進自己這台的�
   location.href = location.pathname + (HH ? '?v=hh' : '');
 }
 function numSVG() {   // 宏匯網頁上：接線盒橘框＋號碼，對應的表旁邊也有同一個號碼
-  const ln = $('#layNum'); if (!HH || !isAudio()) { ln.innerHTML = ''; return; }
+  const ln = $('#layNum'); if (!HH || !isAudio()) { setHTML(ln, ''); return; }
   const its = items(), g = id => its.find(o => o.id === id && !isStored(o));
   const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="24" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 10}" font-size="30" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
   let n = 0;
-  ln.innerHTML = ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
+  setHTML(ln, ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
     const b = g(id), c = g(CARD_OF[id]); if (!b) return ''; n++;
     const bb = aabb([b]); let out = `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` + badge(bb.x0 - 6, bb.y0 - 6, n);
     if (c) { const cb = aabb([c]); out += badge(c.x < b.x ? cb.x1 + 30 : cb.x0 - 30, cb.y0 + 30, n); }
     return out;
-  }).join('');
+  }).join(''));
 }
 function toggleAllOpen() {
   ALLOPEN = !ALLOPEN; localStorage.setItem('hh-allopen', ALLOPEN ? '1' : '0'); openCard = popAt = null;
