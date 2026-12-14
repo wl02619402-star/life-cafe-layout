@@ -2408,12 +2408,16 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     tr:nth-child(even){background:#F5F2EC}td.p{color:#666;width:1%}td.n{font-weight:700;text-align:right;width:1%}td.d{color:#555;text-align:right;font-size:6pt}
     .ft{font-size:6pt;color:#555;padding:.6mm 1.5mm;border-top:.1mm solid #ddd}
     .two{display:grid;grid-template-columns:1fr 1fr;gap:2mm}
+    .bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:12px;justify-content:center;padding:10px;background:#1d1d1b;color:#fff;font-size:14px}
+    .bar button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:8px 16px;background:#fff;color:#1d1d1b;cursor:pointer}
+    [contenteditable]:focus{outline:none}td:focus,b:focus,span:focus,h1:focus{background:#FFF3C4}
     @media screen{body{background:#888}.pg{background:#fff;margin:10px auto;padding:6mm;width:297mm;height:210mm}}
-  </style></head><body><div class="pg">
+    @media print{.bar{display:none}}
+  </style></head><body><div class="bar">點任何文字都可以直接改（只改這張紙，不會改到網站）<button onclick="print()">列印／存 PDF</button></div><div class="pg" contenteditable spellcheck="false">
     <div class="side">${col(L)}</div>
     <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="two">${tbl(card('hpM2'))}${tbl(card('hpFlow'))}</div></div>
     <div class="side">${col(R)}</div>
-  </div><script>setTimeout(()=>print(),400)<\/script></body></html>`);
+  </div></body></html>`);
   w.document.close();
 }
 async function exportPNG() {
