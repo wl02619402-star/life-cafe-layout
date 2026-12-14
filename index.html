@@ -118,7 +118,9 @@ footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px 
 .tray{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
 footer{position:relative;display:flex;align-items:center;gap:6px}footer .tray{flex:1;min-width:0}
 #bTray{flex:none;font:inherit;font-size:12px;color:var(--ink2,#666);background:none;border:1px solid var(--rule);border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
-footer.mini .tray{display:none}footer.mini{justify-content:flex-start}
+
+.tcat{flex:none;align-self:center;font:inherit;font-size:12px;font-weight:600;color:var(--ink,#222);background:#EDE9E1;border:0;border-radius:8px;padding:6px 8px;margin-left:6px;cursor:pointer;white-space:nowrap}
+.tcat:first-child{margin-left:0}.tgrp{display:contents}.tgrp.off{display:none}
 .tray::-webkit-scrollbar{display:none}
 .tool{flex:none;display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 8px;border-radius:12px;
   min-width:64px;font-size:12px;color:var(--ink2);touch-action:pan-x}
@@ -244,7 +246,7 @@ body.editing #laySel,body.editing #ctx{display:none}
     <div id="bnView" class="banner hidden"><span><b>唯讀</b>・只能看不能改</span><button id="bViewCopy">存一份來改</button></div>
     <div id="bnMeas" class="banner hidden"><span>量距離：在場地上從一點拉到另一點</span><button id="bMeasX">完成</button></div>
   </main>
-  <footer id="foot"><div class="tray" id="tray"></div><button id="bTray" title="收起／打開下面的工具">收起 ▾</button></footer>
+  <footer id="foot"><div class="tray" id="tray"></div></footer>
 </div>
 <div id="toast"></div>
 <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
@@ -2131,10 +2133,21 @@ function renderTray() {
   const m = roomEdit ? 'r' : isAudio() ? 'a' : 'n';
   const el = $('#tray');
   if (trayMode !== m) {
-    el.innerHTML = trayDefs().filter(d => !(HH && d.cable && ['aux', 'hdmi'].includes(d.cable))).map(d => d.div ? '<span class="tdiv"></span>' :
+    const cat = d => d.cable ? '線材' : !d.o || d.o.k ? '其他' : ['mic', 'rx', 'di'].includes(d.key) ? '麥克風' : ['kb', 'drum', 'kit', 'v', 'laptop'].includes(d.key) ? '樂器' :
+      ['spk', 'main', 'mon', 'sub', 'ff', 'side'].includes(d.key) ? '喇叭' : ['booth', 'sbox', 'rack', 'monx', 'src'].includes(d.key) ? '音控' : '其他';
+    const defs = trayDefs().filter(d => !d.div && !(HH && d.cable && ['aux', 'hdmi'].includes(d.cable))), groups = new Map();
+    defs.forEach(d => { const c = m === 'a' ? cat(d) : ''; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(d); });
+    const off = new Set(JSON.parse(localStorage.getItem('tray-off') || '[]'));
+    const tool = d =>
       d.key === 'rows' ? `<button class="tool" data-k="rows">${rowsIcon()}<span>一整區椅子</span></button>` :
       d.cable ? `<button class="tool" data-k="${d.key}">${cableIcon(d.cable)}<span>${CABLE[d.cable].n}</span></button>` :
-      `<button class="tool" data-k="${d.key}">${trayIcon(d.o)}<span>${d.key === 'path' ? '畫動線' : d.o.k ? FXK[d.key] : T[d.key].n}</span></button>`).join('');
+      `<button class="tool" data-k="${d.key}">${trayIcon(d.o)}<span>${d.key === 'path' ? '畫動線' : d.o.k ? FXK[d.key] : T[d.key].n}</span></button>`;
+    el.innerHTML = [...groups].map(([c, ds]) => c ? `<button class="tcat" data-cat="${c}">${c} ${off.has(c) ? '▸' : '▾'}</button><span class="tgrp${off.has(c) ? ' off' : ''}">${ds.map(tool).join('')}</span>` : ds.map(tool).join('')).join('');
+    el.querySelectorAll('.tcat').forEach(b => b.onclick = () => {   // 每一類可以各自收起來
+      const c = b.dataset.cat, o = new Set(JSON.parse(localStorage.getItem('tray-off') || '[]'));
+      o.has(c) ? o.delete(c) : o.add(c); localStorage.setItem('tray-off', JSON.stringify([...o]));
+      b.nextElementSibling.classList.toggle('off', o.has(c)); b.textContent = `${c} ${o.has(c) ? '▸' : '▾'}`;
+    });
     trayMode = m;
   }
   el.querySelectorAll('.tool').forEach(b => b.classList.toggle('on', drawMode && (b.dataset.k === 'path' ? !drawKind : b.dataset.k === drawKind)));
@@ -2718,12 +2731,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
    鍵盤
    ========================================================= */
 let spaceDown = false;
-function setTray(mini) {   // 下面的工具列可以收起來，只留一顆「工具 ▴」
-  $('#foot').classList.toggle('mini', mini); $('#bTray').textContent = mini ? '新增東西・拉線 ▴' : '收起 ▾';
-  localStorage.setItem('tray-mini', mini ? '1' : '0'); requestAnimationFrame(() => { try { if (!camTouched) fit(); } catch (e) {} });
-}
-$('#bTray').addEventListener('click', () => setTray(!$('#foot').classList.contains('mini')));
-if (localStorage.getItem('tray-mini') === '1') setTray(true);
+
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (VIEW && e.key !== 'Escape') return;
