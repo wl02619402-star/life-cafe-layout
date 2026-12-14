@@ -2379,34 +2379,41 @@ async function copyView() {   // 把別人分享的模式加進自己這台的�
   try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { toast('存不進去，空間可能不夠'); return; }
   location.href = location.pathname + (HH ? '?v=hh' : '');
 }
-function printA4() {   // 宏匯：A4 橫印。第 1 頁舞台圖（接線盒標大字），後面每頁兩張接線表，表上有小地圖標出盒子在台上哪裡
+function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
   const at = o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">`;
-  const boxes = its.filter(o => CARD_OF[o.id]), cards = its.filter(o => o.t === 'patch' || o.t === 'mixc');
-  const V = {x:-80, y:-120, w:WING.x1 + 160, h:STAGE.d + 260};
+  const card = id => its.find(o => o.id === id), NUM = '①②③④⑤⑥⑦⑧';
+  const L = ['hsb1', 'hsb4'], R = ['hsb2', 'hsb3', 'hsb5'], boxes = [...L, ...R].map(card).filter(Boolean);
+  const no = {}; boxes.forEach((b, i) => no[b.id] = NUM[i]);
+  const V = {x:-30, y:-30, w:WING.x1 + 60, h:STAGE.d + 150};
   const plot = `<svg viewBox="${V.x} ${V.y} ${V.w} ${V.h}" ${F}>` + baseSVG(false) +
     S.fixtures.map(f => at(f) + fxSVG(f) + '</g>').join('') +
     its.filter(o => o.t !== 'patch' && o.t !== 'mixc').map(o => at(o) + itemSVG(o) + '</g>').join('') +
-    boxes.map(o => { const b = aabb([o]); return `<rect x="${b.x0 - 8}" y="${b.y0 - 8}" width="${b.x1 - b.x0 + 16}" height="${b.y1 - b.y0 + 16}" rx="10" fill="none" stroke="#C2410C" stroke-width="5"/>` +
-      `<text x="${o.x}" y="${b.y0 - 22}" font-size="46" font-weight="700" fill="#C2410C" text-anchor="middle">${esc(o.label)}</text>`; }).join('') + '</svg>';
-  const loc = c => { const b = boxes.find(o => CARD_OF[o.id] === c.id); if (!b) return '';
-    return `<svg class="loc" viewBox="-40 -40 ${WING.x1 + 80} ${STAGE.d + 80}"><rect x="0" y="0" width="${WING.x1}" height="${STAGE.d}" fill="#ECE6DA" stroke="#222" stroke-width="10"/>` +
-      boxes.map(o => `<rect x="${o.x - 70}" y="${o.y - 35}" width="140" height="70" rx="8" fill="${o === b ? '#C2410C' : '#fff'}" stroke="#555" stroke-width="6"/>` + (o === b ? `<text x="${o.x}" y="${o.y - 60}" font-size="110" font-weight="700" fill="#C2410C" text-anchor="middle" ${F}>${esc(o.label)}</text>` : '')).join('') +
-      `<text x="${WING.x1 / 2}" y="${STAGE.d - 40}" font-size="90" fill="#777" text-anchor="middle" ${F}>↓ 觀眾</text></svg>`; };
-  const card = c => `<div class="card"><div class="ch">${loc(c) ? '<span>在台上的位置 →</span>' + loc(c) : ''}</div><svg viewBox="${-c.w / 2 - 4} ${-c.h / 2 - 4} ${c.w + 8} ${c.h + 8}" ${F}>${itemSVG({...c, pin:1})}</svg></div>`;
-  const order = ['hpFlow', 'hpRY1', 'hpBox1', 'hpRY2', 'hpRY3', 'hpBox2', 'hpM2'], sorted = [...cards].sort((a, b) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99 || 0);
-  let pages = `<section><h1>${esc(m.name)}・舞台接線位置圖 <small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框＝接線盒，表在後面幾頁</small></h1>${plot}</section>`;
-  for (let i = 0; i < sorted.length; i += 2) pages += `<section class="two">${sorted.slice(i, i + 2).map(card).join('')}</section>`;
+    boxes.map(o => { const b = aabb([o]); return `<rect x="${b.x0 - 8}" y="${b.y0 - 8}" width="${b.x1 - b.x0 + 16}" height="${b.y1 - b.y0 + 16}" rx="10" fill="none" stroke="#C2410C" stroke-width="7"/>` +
+      `<circle cx="${b.x0 - 8}" cy="${b.y0 - 8}" r="42" fill="#C2410C"/><text x="${b.x0 - 8}" y="${b.y0 + 8}" font-size="50" font-weight="700" fill="#fff" text-anchor="middle">${no[o.id].charCodeAt(0) - 9311}</text>`; }).join('') + '</svg>';
+  const tbl = (c, tag) => c ? `<div class="t"><div class="th">${tag ? `<i>${tag.charCodeAt(0) - 9311}</i>` : ''}<b>${esc(c.title || '')}</b><span>${esc(c.where || '')}</span></div><table>` +
+    c.rows.map(r => `<tr><td class="p">${esc(String(r[0] ?? ''))}</td><td class="n">${esc(String(r[1] ?? ''))}</td><td>${esc(String(r[2] ?? ''))}</td><td class="d">${esc(String(r[3] ?? ''))}</td></tr>`).join('') +
+    `</table>${c.foot ? `<div class="ft">${esc(c.foot)}</div>` : ''}</div>` : '';
+  const col = ids => ids.map(b => { const o = card(b); return o ? tbl(card(CARD_OF[b]), no[b]) : ''; }).join('');
   const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了新視窗，請允許跳出視窗'); return; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(m.name)}・給廠商（A4）</title><style>
-    @page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'PingFang TC',sans-serif;color:#222}
-    section{width:281mm;height:193mm;page-break-after:always;display:flex;flex-direction:column;overflow:hidden}section:last-child{page-break-after:auto}
-    h1{font-size:18pt;margin:0 0 3mm}h1 small{font-size:10pt;font-weight:400;color:#666;margin-left:4mm}
-    section>svg{flex:1;width:100%;min-height:0}
-    .two{flex-direction:row;gap:6mm}.card{flex:1;display:flex;flex-direction:column;min-width:0}.card>svg{flex:1;width:100%;min-height:0}
-    .ch{display:flex;align-items:center;justify-content:flex-end;gap:3mm;margin-bottom:2mm;min-height:4mm}.ch span{font-size:11pt;color:#555}.loc{width:70mm;height:auto;flex:none}
-    @media screen{body{background:#888}section{background:#fff;margin:10px auto;padding:8mm;width:297mm;height:210mm}}
-  </style></head><body>${pages}<script>setTimeout(()=>print(),400)<\/script></body></html>`);
+    @page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'PingFang TC',sans-serif;color:#1d1d1b}
+    .pg{width:285mm;height:197mm;display:grid;grid-template-columns:60mm 1fr 60mm;gap:3mm;overflow:hidden}
+    .side,.mid{display:flex;flex-direction:column;gap:2mm;min-height:0}
+    h1{font-size:13pt;margin:0}h1 small{display:block;font-size:7.5pt;font-weight:400;color:#666;margin-top:.5mm}
+    .mid svg{width:100%;height:auto;display:block}
+    .t{border:.3mm solid #444;border-radius:1.5mm;overflow:hidden}.th{display:flex;align-items:center;gap:1.5mm;background:#E8E3D9;padding:.8mm 1.5mm;font-size:8pt}
+    .th b{flex:1}.th span{font-size:6.5pt;color:#555}.th i{font-style:normal;background:#C2410C;color:#fff;border-radius:50%;width:4.2mm;height:4.2mm;display:grid;place-items:center;font-weight:700;font-size:7pt}
+    table{width:100%;border-collapse:collapse;font-size:6.8pt;line-height:1.2}td{padding:.25mm 1.2mm;border-top:.1mm solid #ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:21mm}
+    tr:nth-child(even){background:#F5F2EC}td.p{color:#666;width:1%}td.n{font-weight:700;text-align:right;width:1%}td.d{color:#555;text-align:right;font-size:6pt}
+    .ft{font-size:6pt;color:#555;padding:.6mm 1.5mm;border-top:.1mm solid #ddd}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:2mm}
+    @media screen{body{background:#888}.pg{background:#fff;margin:10px auto;padding:6mm;width:297mm;height:210mm}}
+  </style></head><body><div class="pg">
+    <div class="side">${col(L)}</div>
+    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="two">${tbl(card('hpM2'))}${tbl(card('hpFlow'))}</div></div>
+    <div class="side">${col(R)}</div>
+  </div><script>setTimeout(()=>print(),400)<\/script></body></html>`);
   w.document.close();
 }
 async function exportPNG() {
