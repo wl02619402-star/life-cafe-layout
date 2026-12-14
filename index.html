@@ -2508,9 +2508,8 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
   const where = {hsb1:'舞台後方左邊・鼓旁', hsb4:'RY1 下面', hsb2:'舞台後方右邊・KB 旁', hsb3:'無線機櫃上', hsb5:'無線機櫃上'};
   const runs = its.filter(o => o.cable && o.label && ['multi', 'net', 'amb'].includes(o.cable)).map(o => `<li><em style="background:${CABLE[o.cable].c}"></em>${esc(o.label)}</li>`).join('');
   const steps = [
-    ['擺機櫃', `<p>${racks.join('、')} 放在圖上右邊的虛線框（右台音控）。</p>`],
     ['放接線盒', `<ul>${boxes.map(o => `<li><i>${no[o.id].charCodeAt(0) - 9311}</i><b>${esc(o.label || '')}</b> ${where[o.id] || ''}</li>`).join('')}</ul>`],
-    ['拉線', `<ul>${runs}</ul><p class="s">Multi 和網路線從 M1 機櫃拉出去，Ambience 拉回 M2；照圖上的路線走</p>`],
+    ['拉線', `<ul>${runs}</ul><p class="s">機櫃已經在右台音控（CL5 旁邊），不用搬。Multi 和網路線從 M1 拉出去，Ambience 拉回 M2</p>`],
     ['插線', `<p>照左右兩邊的表，盒子上第幾孔接什麼。</p><p class="s">表最右邊的小字：麥克風型號、要不要開 48V 幻象電源</p>`],
   ].map(([t, h], i) => `<div class="st"><div class="sh"><span>${i + 1}</span>${t}</div>${h}</div>`).join('');
   const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了新視窗，請允許跳出視窗'); return; }
@@ -2528,7 +2527,7 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     table{width:100%;border-collapse:collapse;font-size:8.4pt;line-height:1.15}td{padding:.2mm 1.2mm;border-top:.1mm solid #ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30mm}
     tr:nth-child(even){background:#F5F2EC}td.p{color:#666;width:1%}td.n{font-weight:700;text-align:right;width:1%}td.d{color:#555;text-align:right;font-size:7.2pt}
     .ft{font-size:7pt;color:#555;padding:.6mm 1.5mm;border-top:.1mm solid #ddd}
-    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;flex:1;min-height:0}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm;flex:1;min-height:0}
     .st{border:.3mm solid #444;border-radius:1.5mm;padding:1.2mm 1.6mm;font-size:8pt;line-height:1.35;overflow:hidden}
     .sh{display:flex;align-items:center;gap:1.5mm;font-size:10.5pt;font-weight:700;margin-bottom:1mm}.sh span{background:#1d1d1b;color:#fff;border-radius:1mm;width:5.5mm;height:5.5mm;display:grid;place-items:center;font-size:9pt}
     .st p{margin:0 0 1mm}.st .s{font-size:6.8pt;color:#555}.st ul{list-style:none;margin:0 0 1mm;padding:0}.st li{margin-bottom:.6mm}
@@ -2541,7 +2540,7 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     @media print{.bar{display:none}}
   </style></head><body><div class="bar">點任何文字都可以直接改（只改這張紙，不會改到網站）<button onclick="print()">列印／存 PDF</button></div><div class="pg" contenteditable spellcheck="false">
     <div class="side">${col(L)}${tbl(card('hpM2'))}</div>
-    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・照下面 1 → 4 的順序做・${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="steps">${steps}</div></div>
+    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・照下面 1 → 3 的順序做・${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="steps">${steps}</div></div>
     <div class="side">${col(R)}</div>
   </div></body></html>`);
   w.document.close();
