@@ -28,7 +28,9 @@ html,body{overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){.item,.fx,#toast{transition:none!important}}
 .hand{font-family:Iansui,"Kaiti TC","BiauKai",cursive}
 body.hh .hand{font-family:-apple-system,"PingFang TC",sans-serif}
-body.hh .item[data-id="hpFlow"]{display:none}
+body.hh .item[data-id="hpFlow"],body.hh .item[data-t="sub"],body.hh .item[data-t="ff"],body.hh .item[data-t="main"]{display:none}
+#tiltBtn{position:absolute;top:12px;right:156px;z-index:4;font:600 13px -apple-system,"PingFang TC",sans-serif;padding:8px 14px;border:0;border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;cursor:pointer}#tiltBtn.on{background:var(--ink);color:#fff}
+#svg{transform-origin:50% 45%}
 #venueBtn{position:absolute;top:12px;right:12px;z-index:4;width:132px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;cursor:pointer}
 #venueBtn img{display:block;width:100%;height:66px;object-fit:cover}#venueBtn span{display:block;font:600 12px -apple-system,"PingFang TC",sans-serif;padding:4px 0;color:var(--ink)}
 #venueBox{position:fixed;inset:0;z-index:50;background:#000c;display:grid;place-items:center;cursor:zoom-out}#venueBox img{max-width:94vw;max-height:88vh;border-radius:8px}
@@ -238,6 +240,7 @@ body.editing #laySel,body.editing #ctx{display:none}
     </svg>
     <div id="stats"></div>
     <div id="gear" class="hidden"></div>
+    <button id="tiltBtn" hidden>立體看</button>
     <button id="venueBtn" hidden title="看宏匯舞台實景"><img src="hh-venue.jpg" alt=""><span>實景</span></button>
     <div id="ctx" class="hidden"></div>
     <div id="bnRoom" class="banner hidden"><span id="bnRoomT">正在調整固定物：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
@@ -1265,6 +1268,12 @@ function itemBody(o) {
     case 'shield': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(h / 2, 8)}" fill="#DCE5EC" stroke="#7D8FA0" stroke-width="1.8"/>${label(o.label || '隔音板', clamp(h * 0.6, 11, 18), '#5D6F80')}`;
     case 'kb': case 'ins': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': case 'outlet': case 'main': case 'mon': case 'kit': case 'sbox': case 'sub': case 'ff': case 'side': case 'monx': case 'src': case 'rack': {   // 給別人看的：方框＋看得懂的字
       const base = BOXTXT[o.t], txt = o.label || base, n = [...txt].length, cjk = /[^\x00-\x7f]/.test(txt);
+      if (HH && o.t === 'kit') {   // 鼓組：畫成真的鼓（大鼓、小鼓、通鼓、銅鈸）
+        const k = Math.min(w / 240, h / 200), dr = (x, y, r) => `<circle cx="${x * k}" cy="${y * k}" r="${r * k}" fill="#7F1D1D" stroke="#F5F0E6" stroke-width="${4 * k}"/>`,
+          cy = (x, y, r) => `<circle cx="${x * k}" cy="${y * k}" r="${r * k}" fill="#E8C35A" stroke="#9A7B22" stroke-width="${3 * k}"/><circle cx="${x * k}" cy="${y * k}" r="${5 * k}" fill="#9A7B22"/>`;
+        return cy(-95, -55, 36) + cy(90, -60, 40) + cy(-100, 45, 30) + cy(105, 40, 34) + dr(0, 20, 52) + dr(-55, -40, 26) + dr(50, -45, 28) + dr(-60, 55, 24) + dr(70, 50, 30) +
+          `<text y="${95 * k}" font-size="${26 * k}" font-weight="700" fill="#FDE68A" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${esc(txt)}</text>`;
+      }
       if (HH && (o.t === 'ins' || o.t === 'kit')) {   // 樂器：圓形，依種類上色，下面寫種類
         const f = insFam(o), r = Math.min(w, h) / 2 - 3, rx = w / 2 - 3, ry = h / 2 - 3, fs = clamp(Math.min(h * 0.26, w * 1.3 / n), 14, 44);
         return `<ellipse rx="${rx}" ry="${ry}" fill="${f.bg}" stroke="${f.c}" stroke-width="6"/>` +
@@ -1352,7 +1361,19 @@ function hhStage(pts) {   // 宏匯舞台照實景畫：深色舞台地板、後
   for (let x = led.x0; x <= led.x1; x += 50) g += `<path d="M${x} ${led.y0}V${led.y1}" stroke="#8C8E86" stroke-width="2"/>`;
   for (let y = led.y0; y <= led.y1; y += 42) g += `<path d="M${led.x0} ${y}H${led.x1}" stroke="#8C8E86" stroke-width="2"/>`;
   g += `<text x="${W / 2}" y="${led.y1 + 40}" font-size="26" fill="#B9BAB2" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">後方 LED 牆</text>`;
-  [[0, 70], [W - 70, W]].forEach(([a, b]) => g += `<rect x="${a}" y="0" width="${b - a}" height="${D}" fill="#1B1C19"/>`);   // 兩側黑幕
+  const drape = (x, y, w, h, vert) => { let d = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#151613"/>`;   // 黑幕：一條一條的褶
+    for (let i = 0; i < (vert ? h : w); i += 16) d += vert ? `<path d="M${x} ${y + i}H${x + w}" stroke="#2A2B26" stroke-width="5"/>` : `<path d="M${x + i} ${y}V${y + h}" stroke="#2A2B26" stroke-width="5"/>`;
+    return d; };
+  g += drape(0, 0, W, 22, false);   // 後幕
+  [0.18, 0.5, 0.82].forEach(f => g += drape(0, D * f - 40, 90, 80, true) + drape(W - 90, D * f - 40, 90, 80, true));   // 兩側一片片的側幕
+  g += drape(-40, 0, 40, D, true) + drape(W, 0, 30, D, true);
+  const spk = (x, y, r) => `<g transform="translate(${x},${y}) rotate(${r})"><rect x="-70" y="-55" width="140" height="110" rx="6" fill="#3E403B" stroke="#77796F" stroke-width="4"/><rect x="-52" y="-38" width="104" height="76" rx="4" fill="#26271F" stroke="#5C5E55" stroke-width="3"/></g>`;
+  g += spk(-130, D * 0.42, 15) + spk(W + 120, D * 0.42, -15);   // 兩側主喇叭
+  const stack = (x, n) => { let t = ''; for (let i = 0; i < n; i++) t += `<rect x="${x}" y="${D + 30 + i * 62}" width="190" height="56" rx="4" fill="#4A4C46" stroke="#86887E" stroke-width="3"/>`; return t; };
+  g += stack(260, 4) + stack(W - 450, 4);   // 台口兩堆超低音
+  for (let x = -100; x < X1 + 100; x += 330) g += `<rect x="${x}" y="${D + 330}" width="300" height="46" rx="6" fill="#5F615A" stroke="#3A3B36" stroke-width="3"/>`;   // 觀眾區圍欄
+  g += `<g transform="translate(${W / 2},${D - 230})"><circle r="34" fill="none" stroke="#9A9C93" stroke-width="5"/><path d="M0 -34V-90" stroke="#B5B7AE" stroke-width="7"/><rect x="-34" y="20" width="68" height="70" fill="#D8D6CE" stroke="#77796F" stroke-width="3"/></g>`;   // 中間的主唱麥架
+  [0.33, 0.5, 0.67].forEach(f => g += `<rect x="${W * f - 45}" y="${D - 120}" width="90" height="60" rx="5" fill="#141512" stroke="#55574F" stroke-width="3"/>`);   // 台口監聽
   g += `<rect x="0" y="0" width="${X1}" height="14" fill="#1B1C19"/>`;
   g += `<rect x="0" y="${D - 26}" width="${X1}" height="26" fill="#23241F"/>`;   // 台口
   g += `<polyline points="${pts}" fill="none" stroke="#141512" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/><path d="M0 ${D}H${X1}" stroke="#141512" stroke-width="5"/>`;
@@ -1571,16 +1592,17 @@ function renderAll() {
    ========================================================= */
 const cam = {s:1, tx:0, ty:0};
 let camTouched = false;
+let TILT = false; const TILT_T = () => TILT ? 'perspective(1700px) rotateX(38deg) ' : '';   // 立體看：像從觀眾席斜上方看舞台
 let camRaf = 0, camDone = null, camC = null;   // 移動畫面：只搬整張圖（顯示卡做），停下來才真的重畫
 function applyCam() {
   if (camC && camC.s === cam.s) {
-    svg.style.transform = `translate3d(${(cam.tx - camC.tx).toFixed(1)}px,${(cam.ty - camC.ty).toFixed(1)}px,0)`;
+    svg.style.transform = TILT_T() + `translate3d(${(cam.tx - camC.tx).toFixed(1)}px,${(cam.ty - camC.ty).toFixed(1)}px,0)`;
     clearTimeout(camDone); camDone = setTimeout(applyCamNow, 140); return;
   }
   if (!camRaf) camRaf = requestAnimationFrame(() => { camRaf = 0; applyCamNow(); });
 }
 function applyCamNow() {
-  clearTimeout(camDone); camC = {...cam}; svg.style.transform = '';
+  clearTimeout(camDone); camC = {...cam}; svg.style.transform = TILT_T();
   world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); if (meas) drawMeas();
 }
 function fit() {
@@ -1668,7 +1690,7 @@ svg.addEventListener('pointerdown', e => {
   if (e.button === 1 || spaceDown) { drag = {type:'pan', sp, cam:{...cam}}; return; }
   if (drawMode) { draft = [w.map(Math.round)]; return; }
   if (measMode) { meas = {a:w, b:w, live:true}; drawMeas(); return; }
-  if (VIEW) { drag = {type:'pan', sp, cam:{...cam}}; return; }   // 唯讀：只能拖畫面、縮放、量距離
+  if (VIEW || TILT) { drag = {type:'pan', sp, cam:{...cam}}; return; }   // 唯讀或立體看：只能拖畫面   // 唯讀：只能拖畫面、縮放、量距離
   const hEl = e.target.closest('[data-h]');
   if (hEl && sel.size === 1) {
     const o = selObjs()[0];
@@ -2645,6 +2667,8 @@ async function exportPNG0() {
 let popEl = null;
 function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
 if (HH) {   // 宏匯：右上角的實景小圖，點了放大，再點或按 Esc 關掉
+  const tb = $('#tiltBtn'); tb.hidden = false;
+  tb.addEventListener('click', () => { TILT = !TILT; tb.classList.toggle('on', TILT); tb.textContent = TILT ? '回平面圖' : '立體看'; applyCamNow(); toast(TILT ? '立體看只能看、拖畫面；要改東西請按「回平面圖」' : '回到平面圖'); });
   const vb = $('#venueBtn'); vb.hidden = false;
   vb.addEventListener('click', () => { const d = document.createElement('div'); d.id = 'venueBox'; d.innerHTML = '<img src="hh-venue.jpg" alt="宏匯舞台實景">';
     const close = () => { d.remove(); removeEventListener('keydown', esc, true); }, esc = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); close(); } };
