@@ -226,7 +226,7 @@ body.editing #laySel,body.editing #ctx{display:none}
         <g id="layFx"></g>
         <g id="layItems"><g id="lPath"></g><g id="lChair"></g><g id="lFurn"></g><g id="lCab"></g><g id="lEq"></g><g id="lText"></g></g>
         <g id="layDraft"></g>
-        <g id="laySel"></g><g id="layMeas"></g><g id="layPop" pointer-events="none"></g>
+        <g id="laySel"></g><g id="layMeas"></g><g id="layNum" pointer-events="none"></g><g id="layPop" pointer-events="none"></g>
       </g>
     </svg>
     <div id="stats"></div>
@@ -559,9 +559,11 @@ function stackCards(list, full) {
   const cards = list.filter(o => o.t === 'patch' || o.t === 'mixc');
   [cards.filter(o => o.x < 0), cards.filter(o => o.x > ROOM.w)].forEach(col => {
     if (!col.length) return;
-    col.sort((a, b) => (a.y - a.h / 2) - (b.y - b.h / 2));
-    let at = Math.min(0, ...col.map(o => o.y - o.h / 2));
-    col.forEach(o => { o.y = Math.round(at + o.h / 2); at += (full || ALLOPEN || !foldable(o) ? o.h : FOLD_H) + 24; });
+    const k = o => full ? 1 : CK(o), L = col[0].x < 0;
+    col.sort((a, b) => (a.y - a.h / 2 * k(a)) - (b.y - b.h / 2 * k(b)));
+    let at = Math.min(0, ...col.map(o => o.y - o.h / 2 * k(o)));
+    col.forEach(o => { o.y = Math.round(at + o.h / 2 * k(o)); at += ((full || ALLOPEN || !foldable(o) ? o.h : FOLD_H) + 24) * k(o);
+      if (!full && HH) o.x = Math.round(L ? -o.w * k(o) / 2 - 60 : WING.x1 + 60 + o.w * k(o) / 2); });
   });
   return list;
 }
@@ -822,6 +824,7 @@ if (HH && !S.cl1) {   // 舞台清乾淨、邊幕拿掉、右台三台框起來�
   });
   S.cl1 = 1;
 }
+if (HH && !S.ck1) { S.modes.forEach(m => { if (m.builtin) stackCards(m.items); }); S.ck1 = 1; }
 if (HH && !S.bx8) {   // Box1 = RY4-1～8、Box2 = RY4-9～16（M. Talk 改到 Box2）
   S.modes.forEach(m => {
     const g = id => m.items.find(o => o.id === id), b1 = g('hpBox1'), b2 = g('hpBox2');
@@ -884,7 +887,9 @@ const isStored = o => !o.k && o.x > ROOMX;
 /* =========================================================
    尺寸與形狀
    ========================================================= */
-function bounds(o) {   // 物件自己的座標系統（未旋轉）中的範圍
+function CK(o) { return HH && !EXPAND && (o.t === 'patch' || o.t === 'mixc') ? 1.6 : 1; }   // 宏匯網頁上：表格放大 1.6 倍，比較好讀（存圖片／列印不受影響）
+function bounds(o) { const b = bounds0(o), k = CK(o); return k === 1 ? b : {x0:b.x0 * k, y0:b.y0 * k, x1:b.x1 * k, y1:b.y1 * k}; }
+function bounds0(o) {   // 物件自己的座標系統（未旋轉）中的範圍
   if (o.k) {
     if (o.k === 'label') { const fs = o.fs || 24, n = [...o.label].length;
       return o.vert ? box(fs * 1.1, n * fs * 1.12) : box(n * fs + 8, fs * 1.3); }
@@ -1189,7 +1194,7 @@ function foldSVG(o) {   // 收起來的表：一條標題，右邊寫幾行、�
 }
 function itemSVG(o) { return itemBody(o) + noteSVG(o); }
 function itemBody(o) {
-  const {w, h} = size(o);
+  const b0 = bounds0(o), w = b0.x1 - b0.x0, h = b0.y1 - b0.y0;   // 畫的時候用原尺寸（放大交給 transform）
   switch (o.t) {
     case 'dark': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="4" fill="#2B2A27" stroke="${C.ink}" stroke-width="2"/>${label('黑桌', clamp(Math.min(h * 0.5, w * 0.3), 14, 24), '#fff')}`;
     case 'soft': return `<rect x="-19" y="-20" width="38" height="34" rx="12" fill="#FCFBF8" stroke="#9C9486" stroke-width="1.6"/>` +
@@ -1311,7 +1316,7 @@ function baseSVG(withStore) {
    畫面更新
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
-const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
+const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)` + (CK(o) !== 1 ? ` scale(${CK(o)})` : '');
 const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.foot, o.b, o.ff, o.box, folded(o), o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
 function renderItems() {
   if (isAudio()) { syncCables(items()); placeLabels(items()); }
@@ -1335,6 +1340,7 @@ function renderItems() {
   for (const [id, n] of nodes) if (!seen.has(id)) { n.remove(); nodes.delete(id); }
   for (const o of items()) if (o.note) { const n = nodes.get(o.id); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 有黃色備註的排最上面，才不會被蓋住
   if (openCard && !popAt) { const n = nodes.get(openCard); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 展開的表蓋在最上面
+  numSVG();
   const lp = $('#layPop'), c = popAt && openCard && obj(openCard), b = popAt && obj(popAt);
   if (!c || !b) { lp.innerHTML = ''; return; }
   const bb = bounds(b), y = b.y + bb.y1 + 24 + c.h / 2;
@@ -1507,8 +1513,8 @@ function fit() {
   if (isAudio() && !roomEdit) {   // 音控架設：只看有設備的那一塊（右上角），放大好畫線
     const its = items().filter(o => !isStored(o));
     let e = its.length ? aabb(its) : {x0:ROOM.w - 700, y0:0, x1:ROOM.w, y1:400};
-    if (HH) e = {x0:-60, y0:-60, x1:ROOM.w + 300, y1:STAGE.d + 60};   // 宏匯：一打開就是舞台＋右台音控填滿畫面；兩邊收起來的表滑一下就看得到
-    const b = {x0:e.x0 - 50, y0:Math.max(-40, e.y0 - 50), x1:Math.min(ROOM.w + (HH ? 760 : 40), e.x1 + 50), y1:e.y1 + 60};
+    if (HH) { const cs = its.filter(o => o.t === 'patch' && o.id !== 'hpFlow'), c = cs.length ? aabb(cs) : {x0:0, x1:0}; e = {x0:Math.min(-60, c.x0), y0:-60, x1:Math.max(WING.x1 + 60, c.x1), y1:STAGE.d + 60}; }   // 宏匯：舞台加上兩邊的表一起放進畫面   // 宏匯：一打開就是舞台＋右台音控填滿畫面；兩邊收起來的表滑一下就看得到
+    const b = {x0:e.x0 - 50, y0:Math.max(-40, e.y0 - 50), x1:HH ? e.x1 + 50 : Math.min(ROOM.w + 40, e.x1 + 50), y1:e.y1 + 60};
     const side = W >= 760 && !$('#gear').classList.contains('fold') && !(HH && W / H < 1.2) ? 232 + 24 : 0, top = 70, pad = 14;
     const s = Math.min((W - side - pad * 2) / (b.x1 - b.x0), (H - top - pad - (side ? 8 : 70)) / (b.y1 - b.y0), 2.2);
     cam.s = s;
@@ -1549,7 +1555,7 @@ function tapOpen(o, w) {   // 點表的標題列＝展開／收起（點下面�
   if (!o) return false;
   if (foldable(o)) {
     if (ALLOPEN) return false;
-    if (w && w[1] - (o.y - o.h / 2) > FOLD_H) return false;   // 不是點在標題列：照常選取、拖曳
+    if (w && w[1] - (o.y - o.h / 2 * CK(o)) > FOLD_H * CK(o)) return false;   // 不是點在標題列：照常選取、拖曳
     openCard = openCard === o.id && !popAt ? null : o.id; popAt = null; return true;
   }
   if (CARD_OF[o.id] && items().some(q => q.id === CARD_OF[o.id])) { const c = CARD_OF[o.id]; if (openCard === c && popAt === o.id) openCard = popAt = null; else { openCard = c; popAt = o.id; } return true; }
@@ -2386,9 +2392,21 @@ async function copyView() {   // 把別人分享的模式加進自己這台的�
   try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { toast('存不進去，空間可能不夠'); return; }
   location.href = location.pathname + (HH ? '?v=hh' : '');
 }
+function numSVG() {   // 宏匯網頁上：接線盒橘框＋號碼，對應的表旁邊也有同一個號碼
+  const ln = $('#layNum'); if (!HH || !isAudio()) { ln.innerHTML = ''; return; }
+  const its = items(), g = id => its.find(o => o.id === id && !isStored(o));
+  const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="24" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 10}" font-size="30" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
+  let n = 0;
+  ln.innerHTML = ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
+    const b = g(id), c = g(CARD_OF[id]); if (!b) return ''; n++;
+    const bb = aabb([b]); let out = `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` + badge(bb.x0 - 6, bb.y0 - 6, n);
+    if (c) { const cb = aabb([c]); out += badge(c.x < b.x ? cb.x1 + 30 : cb.x0 - 30, cb.y0 + 30, n); }
+    return out;
+  }).join('');
+}
 function toggleAllOpen() {
   ALLOPEN = !ALLOPEN; localStorage.setItem('hh-allopen', ALLOPEN ? '1' : '0'); openCard = popAt = null;
-  if (HH) { snap(); stackCards(items(), ALLOPEN); save(); }
+  if (HH) { snap(); stackCards(items()); save(); }
   renderAll(); toast(ALLOPEN ? '表格全部打開了' : '表格收起來了，點標題可以單獨打開');
 }
 function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
