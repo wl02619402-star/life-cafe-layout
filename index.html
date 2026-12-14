@@ -2395,9 +2395,20 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     c.rows.map(r => `<tr><td class="p">${esc(String(r[0] ?? ''))}</td><td class="n">${esc(String(r[1] ?? ''))}</td><td>${esc(String(r[2] ?? ''))}</td><td class="d">${esc(String(r[3] ?? ''))}</td></tr>`).join('') +
     `</table>${c.foot ? `<div class="ft">${esc(c.foot)}</div>` : ''}</div>` : '';
   const col = ids => ids.map(b => { const o = card(b); return o ? tbl(card(CARD_OF[b]), no[b]) : ''; }).join('');
+  const CAT = [['樂器', ['v', 'kb', 'drum', 'kit', 'laptop']], ['喇叭', ['main', 'sub', 'ff', 'side', 'mon', 'spk']], ['麥克風／DI', ['mic', 'rx', 'di']],
+    ['音控／接線', ['sbox', 'rack', 'monx', 'booth', 'src']], ['其他', null]];
+  const used = new Set(), cats = CAT.map(([n, ts]) => {
+    const list = its.filter(o => !o.cable && o.t !== 'path' && o.t !== 'patch' && o.t !== 'mixc' && o.t !== 'text' && T[o.t] && !used.has(o) && (ts ? ts.includes(o.t) : true));
+    list.forEach(o => used.add(o));
+    const cnt = new Map(); list.forEach(o => { const k = o.t === 'sbox' || o.t === 'rack' || o.t === 'monx' || T[o.t].n === o.label || !o.label ? T[o.t].n : o.label; cnt.set(k, (cnt.get(k) || 0) + 1); });
+    return cnt.size ? `<div class="cat"><b>${n}</b>${[...cnt].map(([k, v]) => `<span>${esc(k)}${v > 1 ? ` ×${v}` : ''}</span>`).join('')}</div>` : '';
+  }).join('') + (usedCables().length ? `<div class="cat"><b>線材</b>${usedCables().map(k => { const n = its.filter(o => o.cable && CABLE[o.cable] === k).length; return `<span><em style="background:${k.c}"></em>${esc(k.n)} ×${n}</span>`; }).join('')}</div>` : '');
   const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了新視窗，請允許跳出視窗'); return; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(m.name)}・給廠商（A4）</title><style>
-    @page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'PingFang TC',sans-serif;color:#1d1d1b}
+    .cats{border:.3mm solid #444;border-radius:1.5mm;padding:1mm 1.5mm;display:flex;flex-direction:column;gap:.6mm}
+    .cat{display:flex;flex-wrap:wrap;align-items:center;gap:.6mm 1.2mm;font-size:6.8pt}.cat b{width:15mm;flex:none;font-size:7pt}
+    .cat span{background:#F1EDE5;border-radius:1mm;padding:.2mm 1.2mm}.cat em{display:inline-block;width:4mm;height:1mm;border-radius:1mm;vertical-align:middle;margin-right:1mm}
+    @page{size:A4 landscape;margin:6mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:-apple-system,'PingFang TC',sans-serif;color:#1d1d1b}
     .pg{width:285mm;height:197mm;display:grid;grid-template-columns:60mm 1fr 60mm;gap:3mm;overflow:hidden}
     .side,.mid{display:flex;flex-direction:column;gap:2mm;min-height:0}
     h1{font-size:13pt;margin:0}h1 small{display:block;font-size:7.5pt;font-weight:400;color:#666;margin-top:.5mm}
@@ -2415,7 +2426,7 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     @media print{.bar{display:none}}
   </style></head><body><div class="bar">點任何文字都可以直接改（只改這張紙，不會改到網站）<button onclick="print()">列印／存 PDF</button></div><div class="pg" contenteditable spellcheck="false">
     <div class="side">${col(L)}</div>
-    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="two">${tbl(card('hpM2'))}${tbl(card('hpFlow'))}</div></div>
+    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}${cats ? `<div class="cats">${cats}</div>` : ''}<div class="two">${tbl(card('hpM2'))}${tbl(card('hpFlow'))}</div></div>
     <div class="side">${col(R)}</div>
   </div></body></html>`);
   w.document.close();
