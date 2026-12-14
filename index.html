@@ -29,6 +29,9 @@ html,body{overscroll-behavior:none}
 .hand{font-family:Iansui,"Kaiti TC","BiauKai",cursive}
 body.hh .hand{font-family:-apple-system,"PingFang TC",sans-serif}
 body.hh .item[data-id="hpFlow"]{display:none}
+#venueBtn{position:absolute;top:12px;right:12px;z-index:4;width:132px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;cursor:pointer}
+#venueBtn img{display:block;width:100%;height:66px;object-fit:cover}#venueBtn span{display:block;font:600 12px -apple-system,"PingFang TC",sans-serif;padding:4px 0;color:var(--ink)}
+#venueBox{position:fixed;inset:0;z-index:50;background:#000c;display:grid;place-items:center;cursor:zoom-out}#venueBox img{max-width:94vw;max-height:88vh;border-radius:8px}
 body.hh .item[data-t="sub"],body.hh .item[data-t="ff"],body.hh .item[data-t="main"],body.hh .item[data-t="side"],body.hh .item[data-t="mon"]{opacity:.4}
 #app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);width:100%;height:100vh;height:100dvh}
 
@@ -235,6 +238,7 @@ body.editing #laySel,body.editing #ctx{display:none}
     </svg>
     <div id="stats"></div>
     <div id="gear" class="hidden"></div>
+    <button id="venueBtn" hidden title="看宏匯舞台實景"><img src="hh-venue.jpg" alt=""><span>實景</span></button>
     <div id="ctx" class="hidden"></div>
     <div id="bnRoom" class="banner hidden"><span id="bnRoomT">正在調整固定物：冰箱、冰櫃、櫃子、柱子都可以拖，點一下可以改大小</span><button id="bRoomDone">完成</button></div>
     <div id="bnDraw" class="banner red hidden"><span id="bnDrawT">用手指在場地上畫出動線，放開就完成</span><button id="bDrawX">取消</button></div>
@@ -2513,7 +2517,8 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     ['放接線盒', `<ul>${boxes.map(o => `<li><i>${no[o.id].charCodeAt(0) - 9311}</i><b>${esc(o.label || '')}</b> ${where[o.id] || ''}</li>`).join('')}</ul>`],
     ['拉線', `<ul>${runs}</ul><p class="s">機櫃已經在右台音控（CL5 旁邊），不用搬。Multi 和網路線從 M1 拉出去，Ambience 拉回 M2</p>`],
     ['插線', `<p>照左右兩邊的表，盒子上第幾孔接什麼。</p><p class="s">表最右邊的小字：麥克風型號、要不要開 48V 幻象電源</p>`],
-  ].map(([t, h], i) => `<div class="st"><div class="sh"><span>${i + 1}</span>${t}</div>${h}</div>`).join('');
+  ].map(([t, h], i) => `<div class="st"><div class="sh"><span>${i + 1}</span>${t}</div>${h}</div>`).join('') +
+    `<div class="st vn"><div class="sh">實景（從觀眾席看舞台）</div><img src="${new URL('hh-venue.jpg', location.href).href}" alt=""></div>`;
   const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了新視窗，請允許跳出視窗'); return; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(m.name)}・給廠商（A4）</title><style>
     .cats{border:.3mm solid #444;border-radius:1.5mm;padding:1mm 1.5mm;display:flex;flex-direction:column;gap:.6mm}
@@ -2529,9 +2534,10 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     table{width:100%;border-collapse:collapse;font-size:8.4pt;line-height:1.15}td{padding:.2mm 1.2mm;border-top:.1mm solid #ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30mm}
     tr:nth-child(even){background:#F5F2EC}td.p{color:#666;width:1%}td.n{font-weight:700;text-align:right;width:1%}td.d{color:#555;text-align:right;font-size:7.2pt}
     .ft{font-size:7pt;color:#555;padding:.6mm 1.5mm;border-top:.1mm solid #ddd}
-    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm;flex:1;min-height:0}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto 1fr;gap:2mm;flex:1;min-height:0}
     .st{border:.3mm solid #444;border-radius:1.5mm;padding:1.2mm 1.6mm;font-size:8pt;line-height:1.35;overflow:hidden}
     .sh{display:flex;align-items:center;gap:1.5mm;font-size:10.5pt;font-weight:700;margin-bottom:1mm}.sh span{background:#1d1d1b;color:#fff;border-radius:1mm;width:5.5mm;height:5.5mm;display:grid;place-items:center;font-size:9pt}
+    .vn{grid-column:1/-1;display:flex;flex-direction:column;min-height:0}.vn img{flex:1;min-height:0;width:100%;object-fit:contain;display:block;border-radius:1mm}
     .st p{margin:0 0 1mm}.st .s{font-size:6.8pt;color:#555}.st ul{list-style:none;margin:0 0 1mm;padding:0}.st li{margin-bottom:.6mm}
     .st li i{font-style:normal;background:#C2410C;color:#fff;border-radius:50%;width:4mm;height:4mm;display:inline-grid;place-items:center;font-weight:700;font-size:7pt;margin-right:1mm}
     .st li em{display:inline-block;width:4mm;height:1.2mm;border-radius:1mm;vertical-align:middle;margin-right:1mm}
@@ -2582,12 +2588,16 @@ async function exportPNG0() {
   if (HH && E) E.y0 = Math.min(E.y0, -20);   // 宏匯：標題和線種說明放在舞台上面，不要壓到舞台
   const top = A ? E.y0 - 190 : -NOOK.up;   // 標題放的高度
   const lx = A ? E.x1 + 80 : 0, nRows = A && !HH ? gearList(m).length : 0;   // 宏匯給廠商不放設備清單
-  const B = A ? {x:E.x0 - 60, y:top - 40, w:(HH ? E.x1 + 60 : lx + STORE.w + 40) - (E.x0 - 60), h:Math.max(E.y1 + 60, E.y0 + 150 + nRows * 64 + 40) - (top - 40)}
+  let venue = '', vH = 0;   // 宏匯：最下面放實景圖
+  if (A && HH) { try { const bl = await (await fetch('hh-venue.jpg')).blob(); const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(bl); });
+    const vw = WING.x1, vy = aabb(its.filter(o => o.t !== 'patch' && o.t !== 'mixc')).y1 + 160; vH = Math.max(0, vy + vw * 628 / 1272 + 60 - E.y1);   // 放在 FOH 下面，兩欄表中間
+    venue = `<text x="0" y="${vy - 30}" font-size="44" font-weight="700" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">實景（從觀眾席看舞台）</text><image href="${url}" x="0" y="${vy}" width="${vw}" height="${vw * 628 / 1272}"/>`; } catch (e) {} }
+  const B = A ? {x:E.x0 - 60, y:top - 40, w:(HH ? E.x1 + 60 : lx + STORE.w + 40) - (E.x0 - 60), h:Math.max(E.y1 + 60 + vH, E.y0 + 150 + nRows * 64 + 40) - (top - 40)}
     : {x:-30, y:-NOOK.up - 40, w:ROOM.w + NOOK.len + 60, h:ROOM.h + NOOK.up + 130};
   const zt = A ? `translate(${ROOM.w * (1 - AZ)},0) scale(${AZ})` : '';
   const body = `<defs><clipPath id="ck"><rect x="${B.x}" y="${B.y}" width="${A ? lx - 40 - B.x : B.w}" height="${B.h}"/></clipPath></defs><g clip-path="url(#ck)"><g transform="${zt}">` + baseSVG(false).replace(/stroke-width="7"/, `stroke-width="${A ? 4 : 7}"`) +
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') + '</g></g>' +
-    (A && !HH ? listSVG(m, lx, E.y0) : '') +
+    (A && !HH ? listSVG(m, lx, E.y0) : '') + venue +
     ['lPath', 'lChair', 'lFurn', 'lCab', 'lEq', 'lText'].map(L =>
       its.filter(o => layerOf(o) === L).sort((a, b) => !!a.note - !!b.note).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})${CK(o) !== 1 ? ` scale(${CK(o)})` : ''}">${itemSVG(o)}</g>`).join('')).join('') + LEAD +
     `<text class="hand" x="${A ? E.x0 : 0}" y="${top + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
@@ -2620,6 +2630,12 @@ async function exportPNG0() {
    ========================================================= */
 let popEl = null;
 function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
+if (HH) {   // 宏匯：右上角的實景小圖，點了放大，再點或按 Esc 關掉
+  const vb = $('#venueBtn'); vb.hidden = false;
+  vb.addEventListener('click', () => { const d = document.createElement('div'); d.id = 'venueBox'; d.innerHTML = '<img src="hh-venue.jpg" alt="宏匯舞台實景">';
+    const close = () => { d.remove(); removeEventListener('keydown', esc, true); }, esc = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); close(); } };
+    d.onclick = close; addEventListener('keydown', esc, true); document.body.append(d); });
+}
 if (HH) { document.title = '場地模擬 · 宏匯廣場'; $('#bVenue b').textContent = '宏匯廣場'; }
 $('#bVenue').addEventListener('click', e => menu(e.currentTarget, [
   {icon:'pin', label:'LIFE CAFÉ（小組餐會）' + (HH ? '' : '・現在'), fn:() => { if (HH) location.href = './'; }},
