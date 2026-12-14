@@ -264,6 +264,7 @@ if (HH) document.body.classList.add('hh');   // 宏匯是施工圖：圖上用�
 const cardC = o => HH ? '#E8E3D9' : o.color;   // 宏匯的表都用同一個淡色，顏色留給線
 let openCard = null, popAt = null, EXPAND = false, LEAD = '';   // popAt：點台上接線盒／Multi 線時，表直接出現在它正下方   // 接線表／監聽表平常收起來，點一下才展開；存成圖片時全部展開
 const FOLD_H = 56;
+let XK = 1;   // 存圖片時表格放大的倍數
 const INSTR = ['Bass', 'EG1', 'EG2', 'AG', 'KB1', 'KB2'];   // 樂器：從下面工具列直接拉上台
 const foldable = o => (o.t === 'patch' || o.t === 'mixc') && !o.pin;
 let ALLOPEN = localStorage.getItem('hh-allopen') === '1';   // 表格全部打開（記在這台）
@@ -564,7 +565,7 @@ function stackCards(list, full) {
   const cards = list.filter(o => o.t === 'patch' || o.t === 'mixc');
   [cards.filter(o => o.x < 0), cards.filter(o => o.x > ROOM.w)].forEach(col => {
     if (!col.length) return;
-    const k = o => full ? 1 : CK(o), L = col[0].x < 0;
+    const k = o => full && !EXPAND ? 1 : CK(o), L = col[0].x < 0;
     col.sort((a, b) => (a.y - a.h / 2 * k(a)) - (b.y - b.h / 2 * k(b)));
     let at = Math.min(0, ...col.map(o => o.y - o.h / 2 * k(o)));
     col.forEach(o => { o.y = Math.round(at + o.h / 2 * k(o)); at += ((full || ALLOPEN || !foldable(o) ? o.h : FOLD_H) + 24) * k(o);
@@ -892,12 +893,12 @@ function chairsOf(t) {   // 圍在桌子旁邊的椅子，搬桌子時一起帶�
 }
 function withChairs(list) { const out = new Set(list); list.forEach(o => chairsOf(o).forEach(c => out.add(c))); return [...out]; }
 const layerOf = o => o.cable ? 'lCab' : (LAYER[o.t] || 'lFurn');   // 線畫在桌子上面、設備下面
-const isStored = o => !o.k && o.x > ROOMX;
+const isStored = o => !o.k && o.x > ROOMX && !(HH && EXPAND && (o.t === 'patch' || o.t === 'mixc'));   // 存圖片時，右邊的表不算收起來的東西
 
 /* =========================================================
    尺寸與形狀
    ========================================================= */
-function CK(o) { return HH && !EXPAND && (o.t === 'patch' || o.t === 'mixc') ? 1.6 : 1; }   // 宏匯網頁上：表格放大 1.6 倍，比較好讀（存圖片／列印不受影響）
+function CK(o) { return HH && (o.t === 'patch' || o.t === 'mixc') ? (EXPAND ? XK : 1.6) : 1; }   // 宏匯網頁上：表格放大 1.6 倍，比較好讀（存圖片／列印不受影響）
 function bounds(o) { const b = bounds0(o), k = CK(o); return k === 1 ? b : {x0:b.x0 * k, y0:b.y0 * k, x1:b.x1 * k, y1:b.y1 * k}; }
 function bounds0(o) {   // 物件自己的座標系統（未旋轉）中的範圍
   if (o.k) {
@@ -2497,27 +2498,29 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
 }
 async function exportPNG() {
   const keep = HH ? items().map(o => [o, o.y]) : [];
-  EXPAND = true; LEAD = '';
+  EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯給廠商：表格放大 2 倍
   if (HH) {   // 給廠商的圖：每個接線盒的表放在它同一高度的左右兩邊，用虛線連到台上的盒子，一看就知道在哪裡
     const its = items(), side = {};
     Object.entries(CARD_OF).forEach(([b, c]) => {
       const bo = its.find(o => o.id === b), co = its.find(o => o.id === c); if (!bo || !co) return;
       const left = bo.x < ROOM.w / 2; side[c] = [bo, left];
-      co.x = left ? -co.w / 2 - 90 : WING.x1 + 90 + co.w / 2; co.y = bo.y;
+      co.x = left ? -co.w * XK / 2 - 90 : WING.x1 + 90 + co.w * XK / 2; co.y = bo.y;
     });
+    its.filter(o => (o.t === 'patch' || o.t === 'mixc') && o.x > ROOM.w).forEach(o => o.x = WING.x1 + 90 + o.w * XK / 2);   // 右邊的表排成同一欄
     stackCards(its, true);
     const NUMS = ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].filter(id => Object.values(side).some(([bo]) => bo.id === id));
     const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="26" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 11}" font-size="32" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
     LEAD = Object.entries(side).map(([c, [bo, left]]) => {   // 虛線從接線盒的框（上或下緣）出發，接到表的標題列；盒子和表都有同一個號碼
       const co = its.find(o => o.id === c), bb = aabb([bo]), n = NUMS.indexOf(bo.id) + 1;
-      const x1 = left ? co.x + co.w / 2 + 60 : co.x - co.w / 2 - 60, y1 = co.y - co.h / 2 + 28, x0 = (bb.x0 + bb.x1) / 2, y0 = y1 < bb.y0 ? bb.y0 : y1 > bb.y1 ? bb.y1 : bb.y0;
-      return `<path d="M${x0} ${y0}V${y1}H${x1}" fill="none" stroke="${C.ink2}" stroke-width="2.6" stroke-dasharray="10 7"/>` +
+      const x1 = left ? co.x + co.w * XK / 2 + 60 : co.x - co.w * XK / 2 - 60, y1 = co.y - co.h * XK / 2 + 28 * XK, y0 = (bb.y0 + bb.y1) / 2;
+      const gx = left ? -22 - n * 12 : WING.x1 + 22 + n * 12;   // 虛線從盒子朝表那一側橫著出去，到舞台外面的走道才轉彎，不會穿過別的設備
+      return `<path d="M${left ? bb.x0 - 6 : bb.x1 + 6} ${y0}H${gx}V${y1}H${x1}" fill="none" stroke="${C.ink2}" stroke-width="2.6" stroke-dasharray="10 7"/>` +
         `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` +
-        badge(bb.x0 - 6, bb.y0 - 6, n) + badge(left ? co.x + co.w / 2 + 34 : co.x - co.w / 2 - 34, co.y - co.h / 2 + 28, n);
+        badge(bb.x0 - 6, bb.y0 - 6, n) + badge(left ? co.x + co.w * XK / 2 + 34 : co.x - co.w * XK / 2 - 34, co.y - co.h * XK / 2 + 28 * XK, n);
     }).join('');
   }
   const keepX = HH ? items().map(o => [o, o.x]) : [];
-  try { return await exportPNG0(); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; renderAll(); }
+  try { return await exportPNG0(); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
 }
 async function exportPNG0() {
   toast('正在做圖片…');
@@ -2527,15 +2530,15 @@ async function exportPNG0() {
   const A = m.kind === 'audio', E = A && its.length ? aabb(HH ? its.filter(o => !o.cable && !(o.y > STAGE.d + 300 && o.x > 0 && o.x < WING.x1)) : its) : null;   // 宏匯：只框舞台和表，觀眾席的 FOH 不放進來，圖才大
   if (HH && E) E.y0 = Math.min(E.y0, -20);   // 宏匯：標題和線種說明放在舞台上面，不要壓到舞台
   const top = A ? E.y0 - 190 : -NOOK.up;   // 標題放的高度
-  const lx = A ? E.x1 + 80 : 0, nRows = A ? gearList(m).length : 0;
-  const B = A ? {x:E.x0 - 60, y:top - 40, w:lx + STORE.w + 40 - (E.x0 - 60), h:Math.max(E.y1 + 60, E.y0 + 150 + nRows * 64 + 40) - (top - 40)}
+  const lx = A ? E.x1 + 80 : 0, nRows = A && !HH ? gearList(m).length : 0;   // 宏匯給廠商不放設備清單
+  const B = A ? {x:E.x0 - 60, y:top - 40, w:(HH ? E.x1 + 60 : lx + STORE.w + 40) - (E.x0 - 60), h:Math.max(E.y1 + 60, E.y0 + 150 + nRows * 64 + 40) - (top - 40)}
     : {x:-30, y:-NOOK.up - 40, w:ROOM.w + NOOK.len + 60, h:ROOM.h + NOOK.up + 130};
   const zt = A ? `translate(${ROOM.w * (1 - AZ)},0) scale(${AZ})` : '';
   const body = `<defs><clipPath id="ck"><rect x="${B.x}" y="${B.y}" width="${A ? lx - 40 - B.x : B.w}" height="${B.h}"/></clipPath></defs><g clip-path="url(#ck)"><g transform="${zt}">` + baseSVG(false).replace(/stroke-width="7"/, `stroke-width="${A ? 4 : 7}"`) +
     S.fixtures.map(f => `<g transform="translate(${f.x},${f.y}) rotate(${f.r || 0})">${fxSVG(f)}</g>`).join('') + '</g></g>' +
-    (A ? listSVG(m, lx, E.y0) : '') +
+    (A && !HH ? listSVG(m, lx, E.y0) : '') +
     ['lPath', 'lChair', 'lFurn', 'lCab', 'lEq', 'lText'].map(L =>
-      its.filter(o => layerOf(o) === L).sort((a, b) => !!a.note - !!b.note).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">${itemSVG(o)}</g>`).join('')).join('') + LEAD +
+      its.filter(o => layerOf(o) === L).sort((a, b) => !!a.note - !!b.note).map(o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})${CK(o) !== 1 ? ` scale(${CK(o)})` : ''}">${itemSVG(o)}</g>`).join('')).join('') + LEAD +
     `<text class="hand" x="${A ? E.x0 : 0}" y="${top + 20}" font-size="44" fill="${C.ink}">${esc(title)}</text>` +
     `<text x="${A ? E.x0 : 0}" y="${top + 60}" font-size="22" fill="${C.ink2}" font-family="-apple-system,'PingFang TC',sans-serif">${esc(sub)}</text>` +
     (A ? usedCables().map((k, i, all) => `<g transform="translate(${E.x0 + all.slice(0, i).reduce((t, q) => t + 110 + textW(q.n, 24), 0)},${top + 120})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${dsh(k, '14 9', '0.1 12')}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
