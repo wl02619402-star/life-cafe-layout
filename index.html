@@ -588,6 +588,10 @@ function hhCables(it) {
     cab('hcm' + o.id, 'multi', M, o, [[mb.x0, my], [x, my], [x, y], [b.x1, y]], l); out[out.length - 1].card = CARD_OF[o.id]; });
   left.forEach(([o, l], i) => { const b = B(o), y = (b.y0 + b.y1) / 2, ly = 18 + i * 22, lx = b.x0 - 40 - i * 22, sy = mb.y0 + 44 + i * 12, vx = mb.x0 - 22 - i * 16;
     cab('hcm' + o.id, 'multi', M, o, [[mb.x0, sy], [vx, sy], [vx, ly], [lx, ly], [lx, y], [b.x0, y]], l); out[out.length - 1].card = CARD_OF[o.id]; });
+  const m2 = g('hm2r');
+  if (m2) { const b2 = B(m2); ['hamb1', 'hamb2'].map(g).filter(Boolean).forEach((o, i) => {   // 台口兩支 Ambience 收會眾的聲音，沿台口走到 M2
+    const b = B(o), y = Math.min(STAGE.d - 20, b.y1 + 50 + i * 22), x = b2.x0 - 30 - i * 22, cx = (b.x0 + b.x1) / 2, ty = (b2.y0 + b2.y1) / 2 + i * 14;
+    cab('hca' + i, 'amb', o, m2, [[cx, b.y1], [cx, y], [x, y], [x, ty], [b2.x0, ty]], o.label + ' → M2'); }); }
   const F = g('hb1');
   if (F) { const fb = B(F), x = mb.x1 + 16, y = Math.max(fb.y0 - 120, STAGE.d + 260);
     cab('hcnet', 'net', M, F, [[mb.x1, (mb.y0 + mb.y1) / 2], [x, (mb.y0 + mb.y1) / 2], [x, y], [(fb.x0 + fb.x1) / 2, y], [(fb.x0 + fb.x1) / 2, fb.y0]], '網路線 → FOH PM10'); }
@@ -835,6 +839,17 @@ if (HH && !S.ins1) {   // 樂器先排在舞台中間一排，之後自己拖到
     INSTR.forEach((n, i) => m.items.push(mk('hins' + i, 'ins', 700 + i * 300, 760, 0, {label:n}))); });
   S.ins1 = 1;
 }
+if (HH && !S.lay2) {   // 照舞台圖重排：鼓和 RY1／Box1 在後左，RY2 在後右，樂器分佈，台口兩支 Ambience 收會眾
+  const P = {hsb1:[230, 110, 220, 104], hsb4:[230, 330, 220, 104], hsb2:[1950, 210, 220, 104]};
+  const INS = {Bass:[720, 420], EG1:[1560, 420], EG2:[2120, 820], AG:[260, 1080], KB1:[2420, 300], KB2:[2420, 520]};
+  S.modes.forEach(m => { if (!m.builtin) return; const its = m.items;
+    its.forEach(o => { if (P[o.id]) [o.x, o.y, o.w, o.h] = P[o.id]; if (o.id === 'hsb3' || o.id === 'hsb5') { o.w = 220; o.h = 104; o.x = Math.min(o.x, 2740); } if (o.t === 'ins' && INS[o.label]) { [o.x, o.y] = INS[o.label]; o.w = o.h = 170; } });
+    if (!its.some(o => o.id === 'hdrm')) its.push(mk('hdrm', 'kit', 560, 640, 0, {w:240, h:200, label:'Drums'}));
+    [['hamb1', 900], ['hamb2', 1700]].forEach(([id, x], i) => { if (!its.some(o => o.id === id)) its.push(mk(id, 'mic', x, 1840, 0, {w:220, h:96, label:'Ambience ' + (i + 1), sub:'收會眾聲音・RY2-' + (9 + i)})); });
+    const fresh = hhCables(its); fresh.forEach(c => { const i = its.findIndex(o => o.id === c.id); i >= 0 ? its[i] = c : its.push(c); });
+  });
+  S.lay2 = 1;
+}
 if (HH && !S.ck1) { S.modes.forEach(m => { if (m.builtin) stackCards(m.items); }); S.ck1 = 1; }
 if (HH && !S.bx8) {   // Box1 = RY4-1～8、Box2 = RY4-9～16（M. Talk 改到 Box2）
   S.modes.forEach(m => {
@@ -893,6 +908,11 @@ function chairsOf(t) {   // 圍在桌子旁邊的椅子，搬桌子時一起帶�
 }
 function withChairs(list) { const out = new Set(list); list.forEach(o => chairsOf(o).forEach(c => out.add(c))); return [...out]; }
 const layerOf = o => o.cable ? 'lCab' : (LAYER[o.t] || 'lFurn');   // 線畫在桌子上面、設備下面
+function insFam(o) {   // 樂器種類 → 顏色
+  const t = o.label || '';
+  return o.t === 'kit' || /drum|鼓/i.test(t) ? {c:'#B45309', bg:'#FEF3C7', n:'鼓'} : /bass/i.test(t) ? {c:'#6D28D9', bg:'#EDE9FE', n:'貝斯'} :
+    /^(EG|AG)/i.test(t) ? {c:'#B91C1C', bg:'#FEE2E2', n:/^AG/i.test(t) ? '木吉他' : '電吉他'} : /^KB/i.test(t) ? {c:'#1D4ED8', bg:'#DBEAFE', n:'鍵盤'} : {c:'#475569', bg:'#F1F5F9', n:'樂器'};
+}
 const isStored = o => !o.k && o.x > ROOMX && !(HH && EXPAND && (o.t === 'patch' || o.t === 'mixc'));   // 存圖片時，右邊的表不算收起來的東西
 
 /* =========================================================
@@ -990,7 +1010,7 @@ const CABLE = {
   hdmi:{n:'HDMI', c:'#7A4FB5'},
   power:{n:'動力線', c:'#22211F', dash:'14 9'},
   elec:{n:'電力線', c:'#22211F', dash:'0.1 9', dot:1},
-  ...(HH ? {multi:{n:'Multi 多芯線（16 軌）', c:'#0E7490', sw:11}, net:{n:'網路線', c:'#C2410C', sw:6}} : {}),
+  ...(HH ? {multi:{n:'Multi 多芯線（16 軌）', c:'#0E7490', sw:11}, net:{n:'網路線', c:'#C2410C', sw:6}, amb:{n:'收音線（會眾）', c:'#D9468F', sw:6}} : {}),
 };
 const dsh = (k, dash, dot) => k.dot ? ` stroke-dasharray="${dot}"` : k.dash ? ` stroke-dasharray="${dash}"` : '';   // 虛線／點點線
 let drawKind = null;   // null＝畫動線；canon / jack / power＝畫線
@@ -1232,10 +1252,17 @@ function itemBody(o) {
     case 'shield': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(h / 2, 8)}" fill="#DCE5EC" stroke="#7D8FA0" stroke-width="1.8"/>${label(o.label || '隔音板', clamp(h * 0.6, 11, 18), '#5D6F80')}`;
     case 'kb': case 'ins': case 'drum': case 'laptop': case 'spk': case 'booth': case 'mic': case 'rx': case 'di': case 'pw': case 'phone': case 'outlet': case 'main': case 'mon': case 'kit': case 'sbox': case 'sub': case 'ff': case 'side': case 'monx': case 'src': case 'rack': {   // 給別人看的：方框＋看得懂的字
       const base = BOXTXT[o.t], txt = o.label || base, n = [...txt].length, cjk = /[^\x00-\x7f]/.test(txt);
-      const fill = HH ? '#fff' : o.color || '#fff';
+      if (HH && (o.t === 'ins' || o.t === 'kit')) {   // 樂器：圓形，依種類上色，下面寫種類
+        const f = insFam(o), r = Math.min(w, h) / 2 - 3, rx = w / 2 - 3, ry = h / 2 - 3, fs = clamp(Math.min(h * 0.26, w * 1.3 / n), 14, 44);
+        return `<ellipse rx="${rx}" ry="${ry}" fill="${f.bg}" stroke="${f.c}" stroke-width="6"/>` +
+          `<text y="${fs * 0.15}" font-size="${fs}" font-weight="700" fill="${f.c}" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${esc(txt)}</text>` +
+          `<text y="${fs * 0.15 + fs * 0.85}" font-size="${fs * 0.5}" fill="${f.c}" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${f.n}</text>`;
+      }
+      const amb = HH && o.t === 'mic' && /^Ambience/.test(txt), sb = HH && o.t === 'sbox';
+      const fill = amb ? '#FCE7F3' : sb ? '#FFF1E8' : HH ? '#fff' : o.color || '#fff';
       if (o.sub) {   // 兩行：名稱＋通道號
         const fs = clamp(Math.min(h * 0.42, w * (cjk ? 0.9 : 1.6) / n), 10, HH ? 27 : 24), sn = [...o.sub].length, fs2 = clamp(Math.min(h * 0.32, w * 1.45 / sn), 9, HH ? 19 : 18);
-        return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="${fill}" stroke="${C.ink}" stroke-width="2.2"/><g transform="translate(0,${-h * 0.16})">${label(txt, fs, C.ink)}</g>` +
+        return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${sb ? 10 : 5}" fill="${fill}" stroke="${amb ? '#D9468F' : sb ? '#C2410C' : C.ink}" stroke-width="${sb ? 6 : amb ? 4 : 2.2}"/><g transform="translate(0,${-h * 0.16})">${label(txt, sb ? fs * 1.35 : fs, sb ? '#9A3412' : C.ink)}</g>` +
           `<text x="0" y="${h * 0.3}" font-size="${fs2}" fill="${C.ink2}" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif" font-weight="600">${esc(o.sub)}</text>`;
       }
       const fs = clamp(Math.min(h * 0.62, w * (cjk ? 0.8 : 1.4) / n), 11, 28);
