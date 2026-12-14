@@ -260,7 +260,8 @@ const cardC = o => HH ? '#E8E3D9' : o.color;   // 宏匯的表都用同一個淡
 let openCard = null, popAt = null, EXPAND = false, LEAD = '';   // popAt：點台上接線盒／Multi 線時，表直接出現在它正下方   // 接線表／監聽表平常收起來，點一下才展開；存成圖片時全部展開
 const FOLD_H = 56;
 const foldable = o => (o.t === 'patch' || o.t === 'mixc') && !o.pin;
-const folded = o => foldable(o) && !EXPAND && (openCard !== o.id || popAt);   // 別人分享的唯讀連結：只能看，不會存
+let ALLOPEN = localStorage.getItem('hh-allopen') === '1';   // 表格全部打開（記在這台）
+const folded = o => foldable(o) && !EXPAND && !ALLOPEN && (openCard !== o.id || popAt);   // 別人分享的唯讀連結：只能看，不會存
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
 // 監聽需求表：每個監聽 Mix 給誰、用什麼、想聽什麼（照設備組總檔案的 Mon 表；名字不放進來，現場再填）
 const MON_ROWS = [
@@ -557,7 +558,7 @@ function stackCards(list, full) {
     if (!col.length) return;
     col.sort((a, b) => (a.y - a.h / 2) - (b.y - b.h / 2));
     let at = Math.min(0, ...col.map(o => o.y - o.h / 2));
-    col.forEach(o => { o.y = Math.round(at + o.h / 2); at += (full || !foldable(o) ? o.h : FOLD_H) + 24; });
+    col.forEach(o => { o.y = Math.round(at + o.h / 2); at += (full || ALLOPEN || !foldable(o) ? o.h : FOLD_H) + 24; });
   });
   return list;
 }
@@ -1543,6 +1544,7 @@ function selectable(id) { return roomEdit ? S.fixtures.some(f => f.id === id) : 
 function tapOpen(o, w) {   // 點表的標題列＝展開／收起（點下面可以拖）；點台上的接線盒或 Multi 線＝展開它那張表
   if (!o) return false;
   if (foldable(o)) {
+    if (ALLOPEN) return false;
     if (w && w[1] - (o.y - o.h / 2) > FOLD_H) return false;   // 不是點在標題列：照常選取、拖曳
     openCard = openCard === o.id && !popAt ? null : o.id; popAt = null; return true;
   }
@@ -2286,6 +2288,7 @@ $('#bMore').addEventListener('click', e => {
     {icon:'front', label:roomEdit ? '結束調整固定物' : HH ? '調整固定物（布幕、文字…）' : '調整固定物（柱子、吧台、TV…）', fn:toggleRoom},
     {hr:1},
     {icon:'out', label:'存成圖片', fn:exportPNG},
+    {icon:'dup', label:ALLOPEN ? '表格收起來' : '表格全部打開', fn:toggleAllOpen},
     ...(HH ? [{icon:'out', label:'印 A4 給廠商（舞台圖＋每張接線表）', fn:printA4}] : []),
     {icon:'share', label:'分享唯讀連結（只能看）', fn:shareLink},
     {icon:'store', label:'下載備份檔', fn:exportJSON},
@@ -2379,6 +2382,11 @@ async function copyView() {   // 把別人分享的模式加進自己這台的�
   try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { toast('存不進去，空間可能不夠'); return; }
   location.href = location.pathname + (HH ? '?v=hh' : '');
 }
+function toggleAllOpen() {
+  ALLOPEN = !ALLOPEN; localStorage.setItem('hh-allopen', ALLOPEN ? '1' : '0'); openCard = popAt = null;
+  if (HH) { snap(); stackCards(items(), ALLOPEN); save(); }
+  renderAll(); toast(ALLOPEN ? '表格全部打開了' : '表格收起來了，點標題可以單獨打開');
+}
 function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
   const at = o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">`;
@@ -2425,8 +2433,8 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     @media screen{body{background:#888}.pg{background:#fff;margin:10px auto;padding:6mm;width:297mm;height:210mm}}
     @media print{.bar{display:none}}
   </style></head><body><div class="bar">點任何文字都可以直接改（只改這張紙，不會改到網站）<button onclick="print()">列印／存 PDF</button></div><div class="pg" contenteditable spellcheck="false">
-    <div class="side">${col(L)}</div>
-    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}${cats ? `<div class="cats">${cats}</div>` : ''}<div class="two">${tbl(card('hpM2'))}${tbl(card('hpFlow'))}</div></div>
+    <div class="side">${col(L)}${tbl(card('hpM2'))}</div>
+    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="two">${cats ? `<div class="cats">${cats}</div>` : '<div></div>'}${tbl(card('hpFlow'))}</div></div>
     <div class="side">${col(R)}</div>
   </div></body></html>`);
   w.document.close();
