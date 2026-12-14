@@ -116,6 +116,9 @@ svg.measuring{cursor:crosshair}
 /* ---------- tray ---------- */
 footer{border-top:1px solid var(--rule);background:var(--paper);padding:4px 8px calc(env(safe-area-inset-bottom) + 4px)}
 .tray{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+footer{position:relative;display:flex;align-items:center;gap:6px}footer .tray{flex:1;min-width:0}
+#bTray{flex:none;font:inherit;font-size:12px;color:var(--ink2,#666);background:none;border:1px solid var(--rule);border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+footer.mini .tray{display:none}footer.mini{justify-content:flex-start}
 .tray::-webkit-scrollbar{display:none}
 .tool{flex:none;display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 8px;border-radius:12px;
   min-width:64px;font-size:12px;color:var(--ink2);touch-action:pan-x}
@@ -241,7 +244,7 @@ body.editing #laySel,body.editing #ctx{display:none}
     <div id="bnView" class="banner hidden"><span><b>唯讀</b>・只能看不能改</span><button id="bViewCopy">存一份來改</button></div>
     <div id="bnMeas" class="banner hidden"><span>量距離：在場地上從一點拉到另一點</span><button id="bMeasX">完成</button></div>
   </main>
-  <footer><div class="tray" id="tray"></div></footer>
+  <footer id="foot"><div class="tray" id="tray"></div><button id="bTray" title="收起／打開下面的工具">收起 ▾</button></footer>
 </div>
 <div id="toast"></div>
 <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
@@ -891,7 +894,7 @@ function bounds(o) {   // 物件自己的座標系統（未旋轉）中的範圍
     const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]);
     return {x0:Math.min(...xs) - 10, y0:Math.min(...ys) - 10, x1:Math.max(...xs) + 10, y1:Math.max(...ys) + 10};
   }
-  if (o.t === 'text') { const fs = o.fs || 28; return box(Math.max(fs, textW(o.text, fs) * (o.b ? 1.06 : 1)) + 10, fs * 1.35); }
+  if (o.t === 'text') { const fs = o.fs || 28; return box(Math.max(fs, textW(o.text, fs) * (o.b ? 1.06 : 1)) + (o.box ? fs * 1.1 : 10), fs * (o.box ? 1.6 : 1.35)); }
   if (folded(o)) return {x0:-o.w / 2, y0:-o.h / 2, x1:o.w / 2, y1:-o.h / 2 + FOLD_H};   // 收起來：只剩標題那一條
   return box(o.w || T[o.t].w, o.h || T[o.t].h);
 }
@@ -1263,7 +1266,8 @@ function itemBody(o) {
     case 'photo': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label('打卡牆', clamp(Math.min(h * 0.36, w * 0.24), 14, 34), C.ink2)}`;
     case 'podium': return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="${C.ink}" stroke-width="2.4"/>${label('講台', Math.min(20, h * 0.45), C.ink)}`;
     case 'text': { const fs = o.fs || 28;
-      return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>` +
+      return (o.box ? `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${Math.min(8, h / 4)}" fill="#fff" stroke="${C.ink}" stroke-width="2.2"/>`
+        : `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="#fff" fill-opacity="0.001"/>`) +
         `<text ${o.ff === 'sans' ? `font-family="-apple-system,'PingFang TC',sans-serif"` : 'class="hand"'} font-size="${fs}" fill="${o.color || C.ink}"${o.b ? ' font-weight="700"' : ''} text-anchor="middle" y="${fs * 0.35}">${esc(o.text)}</text>`; }
     case 'path': return pathSVG(o);
   }
@@ -1308,7 +1312,7 @@ function baseSVG(withStore) {
    ========================================================= */
 const nodes = new Map(), fnodes = new Map();
 const tf = o => `translate(${o.x}px,${o.y}px) rotate(${o.r || 0}deg)`;
-const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.foot, o.b, o.ff, folded(o), o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
+const keyOf = o => JSON.stringify([o.t || o.k, o.w, o.h, o.text, o.fs, o.label, o.sub, o.note, o.color, o.title, o.rows, o.foot, o.b, o.ff, o.box, folded(o), o.pts, o.vert, o.straight, o.cable, o.cable && LABPOS.get(o.id)]);
 function renderItems() {
   if (isAudio()) { syncCables(items()); placeLabels(items()); }
   const seen = new Set();
@@ -2620,6 +2624,7 @@ function inlineText(o) {
     bar.innerHTML = TCOL.map(k => `<button class="sw${k === c ? ' on' : ''}" data-c="${k}" aria-label="顏色"><i style="background:${k}"></i></button>`).join('') +
       `<span class="sep"></span><button data-a="b" class="${o.b ? 'on' : ''}" aria-label="粗體" style="font-weight:800">B</button>` +
       `<button data-a="ff" aria-label="字體">${o.ff === 'sans' ? '黑體' : '手寫'}</button>` +
+      `<button data-a="box" class="${o.box ? 'on' : ''}" aria-label="白色框框">${o.box ? '有框' : '沒框'}</button>` +
       `<span class="sep"></span><button data-a="m" aria-label="縮小字" style="font-size:13px">A−</button><span class="fz">${o.fs || 28}</span><button data-a="p" aria-label="放大字" style="font-size:19px">A+</button>` +
       `<button class="ok" data-a="ok">完成</button>`;
     place();
@@ -2632,10 +2637,11 @@ function inlineText(o) {
     const a = b.dataset.a, f = o.fs || 28;
     if (a === 'b') o.b = o.b ? undefined : 1;
     if (a === 'ff') o.ff = o.ff === 'sans' ? undefined : 'sans';
+    if (a === 'box') o.box = o.box ? undefined : 1;
     if (a === 'p') o.fs = STEP.find(v => v > f) || f;
     if (a === 'm') o.fs = [...STEP].reverse().find(v => v < f) || f;
     if (a === 'ok') return done();
-    ['color', 'b', 'ff'].forEach(k => { if (o[k] === undefined) delete o[k]; });
+    ['color', 'b', 'ff', 'box'].forEach(k => { if (o[k] === undefined) delete o[k]; });
     drawBar(); ed.focus();
   });
   ed.addEventListener('input', place);
@@ -2690,6 +2696,12 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
    鍵盤
    ========================================================= */
 let spaceDown = false;
+function setTray(mini) {   // 下面的工具列可以收起來，只留一顆「工具 ▴」
+  $('#foot').classList.toggle('mini', mini); $('#bTray').textContent = mini ? '新增東西・拉線 ▴' : '收起 ▾';
+  localStorage.setItem('tray-mini', mini ? '1' : '0'); requestAnimationFrame(() => { try { if (!camTouched) fit(); } catch (e) {} });
+}
+$('#bTray').addEventListener('click', () => setTray(!$('#foot').classList.contains('mini')));
+if (localStorage.getItem('tray-mini') === '1') setTray(true);
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (VIEW && e.key !== 'Escape') return;
