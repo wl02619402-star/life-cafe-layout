@@ -301,7 +301,7 @@ const ROOM = HH ? {x:0, y:0, w:1450 * HK, h:2300 + 1000 * (HK - 1)} : {x:0, y:0,
 // 右上角的 L 型小通道：從右牆最上面直走進去，再左轉往上（尺寸是估的）
 const NOOK = HH ? {o0:0, o1:0, len:0, w:0, up:0} : {o0:30, o1:180, len:250, w:150, up:270};
 const NX = HH ? 0 : 250;                         // 第 9 版收納區往右讓出小通道的位置
-const STAGE = {d:1000 * HK};                          // 宏匯廣場舞台深度（y 0～1000 是舞台）
+const STAGE = {d:700 * HK};   // 宏匯：舞台深度畫短一點（中間空的那段裁掉），圖比較緊                          // 宏匯廣場舞台深度（y 0～1000 是舞台）
 const STORE = HH ? {x:ROOM.w + 800, y:0, w:560, h:2300} : {x:1580 + DX + NX, y:0, w:560, h:1485}; // 右邊的收納區
 const ROOMX = HH ? ROOM.w + 750 : 1530 + DX + NX;        // x 超過這條線＝收在收納區
 const BUMP = {x0:608 + DX, x1:875 + DX, d:150};          // 電視牆往場地裡凸出來，左右兩側凹進去放桌子
@@ -558,7 +558,7 @@ function hhMap(o, fx) {
 }
 const hhFixtures = () => hhFixtures0().map(f => hhMap(f, 1));
 // 台上先只留 Side、Wedge、接線盒（之後照新的舞台圖再擺）
-const stageJunk = o => !o.k && o.t !== 'path' && o.x >= 0 && o.x <= ROOM.w && o.y >= 0 && o.y <= STAGE.d && !['side', 'mon', 'sbox', 'ff', 'sub', 'main'].includes(o.t);
+const stageJunk = o => !o.k && o.t !== 'path' && o.x >= 0 && o.x <= ROOM.w && o.y >= 0 && o.y <= 1000 * HK && !['side', 'mon', 'sbox', 'ff', 'sub', 'main'].includes(o.t);
 const hhItems = () => { const it = stackCards(hhItems0().map(o => hhMap(o)).filter(o => !stageJunk(o))); return [...it, ...hhCables(it)]; };
 // 左右兩邊的表排成一疊：平常只有標題，所以排很密；存成圖片時用整張的高度重排，才不會疊在一起
 function stackCards(list, full) {
@@ -839,13 +839,20 @@ if (HH && !S.ins1) {   // 樂器先排在舞台中間一排，之後自己拖到
     INSTR.forEach((n, i) => m.items.push(mk('hins' + i, 'ins', 700 + i * 300, 760, 0, {label:n}))); });
   S.ins1 = 1;
 }
+if (HH && !S.dep1) {   // 舞台裁短 600：舞台中段以下（含台口、台下、機櫃）整個往上搬
+  const up = o => { if (o.y > 1400) o.y -= 600; };
+  S.fixtures.forEach(up);
+  S.modes.forEach(m => { if (!m.builtin) return; m.items.forEach(o => { if (o.t !== 'patch' && o.t !== 'mixc' && !o.cable) up(o); });
+    const fresh = hhCables(m.items); fresh.forEach(c => { const i = m.items.findIndex(o => o.id === c.id); i >= 0 ? m.items[i] = c : m.items.push(c); }); });
+  S.dep1 = 1;
+}
 if (HH && !S.lay2) {   // 照舞台圖重排：鼓和 RY1／Box1 在後左，RY2 在後右，樂器分佈，台口兩支 Ambience 收會眾
   const P = {hsb1:[230, 110, 220, 104], hsb4:[230, 330, 220, 104], hsb2:[1950, 210, 220, 104]};
   const INS = {Bass:[720, 420], EG1:[1560, 420], EG2:[2120, 820], AG:[260, 1080], KB1:[2420, 300], KB2:[2420, 520]};
   S.modes.forEach(m => { if (!m.builtin) return; const its = m.items;
     its.forEach(o => { if (P[o.id]) [o.x, o.y, o.w, o.h] = P[o.id]; if (o.id === 'hsb3' || o.id === 'hsb5') { o.w = 220; o.h = 104; o.x = Math.min(o.x, 2740); } if (o.t === 'ins' && INS[o.label]) { [o.x, o.y] = INS[o.label]; o.w = o.h = 170; } });
     if (!its.some(o => o.id === 'hdrm')) its.push(mk('hdrm', 'kit', 560, 640, 0, {w:240, h:200, label:'Drums'}));
-    [['hamb1', 900], ['hamb2', 1700]].forEach(([id, x], i) => { if (!its.some(o => o.id === id)) its.push(mk(id, 'mic', x, 1840, 0, {w:220, h:96, label:'Ambience ' + (i + 1), sub:'收會眾聲音・RY2-' + (9 + i)})); });
+    [['hamb1', 900], ['hamb2', 1700]].forEach(([id, x], i) => { if (!its.some(o => o.id === id)) its.push(mk(id, 'mic', x, 1240, 0, {w:220, h:96, label:'Ambience ' + (i + 1), sub:'收會眾聲音・RY2-' + (9 + i)})); });
     const fresh = hhCables(its); fresh.forEach(c => { const i = its.findIndex(o => o.id === c.id); i >= 0 ? its[i] = c : its.push(c); });
   });
   S.lay2 = 1;
