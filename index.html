@@ -2481,15 +2481,17 @@ function toggleAllOpen() {
 function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
   const at = o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">`;
-  const card = id => its.find(o => o.id === id), NUM = '①②③④⑤⑥⑦⑧';
+  const card = id => items().find(o => o.id === id), NUM = '①②③④⑤⑥⑦⑧';
   const L = ['hsb1', 'hsb4'], R = ['hsb2', 'hsb3', 'hsb5'], boxes = [...L, ...R].map(card).filter(Boolean);
   const no = {}; boxes.forEach((b, i) => no[b.id] = NUM[i]);
-  const V = {x:-30, y:-30, w:WING.x1 + 60, h:STAGE.d + 150};
+  const V = {x:-30, y:-120, w:WING.x1 + 60, h:STAGE.d + 330};
   const plot = `<svg viewBox="${V.x} ${V.y} ${V.w} ${V.h}" ${F}>` + baseSVG(false) +
     S.fixtures.map(f => at(f) + fxSVG(f) + '</g>').join('') +
     its.filter(o => o.t !== 'patch' && o.t !== 'mixc').map(o => at(o) + itemSVG(o) + '</g>').join('') +
     boxes.map(o => { const b = aabb([o]); return `<rect x="${b.x0 - 8}" y="${b.y0 - 8}" width="${b.x1 - b.x0 + 16}" height="${b.y1 - b.y0 + 16}" rx="10" fill="none" stroke="#C2410C" stroke-width="7"/>` +
-      `<circle cx="${b.x0 - 8}" cy="${b.y0 - 8}" r="42" fill="#C2410C"/><text x="${b.x0 - 8}" y="${b.y0 + 8}" font-size="50" font-weight="700" fill="#fff" text-anchor="middle">${no[o.id].charCodeAt(0) - 9311}</text>`; }).join('') + '</svg>';
+      `<circle cx="${b.x0 - 8}" cy="${b.y0 - 8}" r="42" fill="#C2410C"/><text x="${b.x0 - 8}" y="${b.y0 + 8}" font-size="50" font-weight="700" fill="#fff" text-anchor="middle">${no[o.id].charCodeAt(0) - 9311}</text>`; }).join('') +
+    `<text x="${ROOM.w / 2}" y="-40" font-size="56" font-weight="700" fill="#1d1d1b" text-anchor="middle">▲ 舞台後方（背牆）</text>` +
+    `<text x="${ROOM.w / 2}" y="${STAGE.d + 170}" font-size="64" font-weight="700" fill="#1d1d1b" text-anchor="middle">▼ 觀眾席</text>` + '</svg>';
   const tbl = (c, tag) => c ? `<div class="t"><div class="th">${tag ? `<i>${tag.charCodeAt(0) - 9311}</i>` : ''}<b>${esc(c.title || '')}</b><span>${esc(c.where || '')}</span></div><table>` +
     c.rows.map(r => `<tr><td class="p">${esc(String(r[0] ?? ''))}</td><td class="n">${esc(String(r[1] ?? ''))}</td><td>${esc(String(r[2] ?? ''))}</td><td class="d">${esc(String(r[3] ?? ''))}</td></tr>`).join('') +
     `</table>${c.foot ? `<div class="ft">${esc(c.foot)}</div>` : ''}</div>` : '';
@@ -2502,6 +2504,15 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     const cnt = new Map(); list.forEach(o => { const k = o.t === 'sbox' || o.t === 'rack' || o.t === 'monx' || T[o.t].n === o.label || !o.label ? T[o.t].n : o.label; cnt.set(k, (cnt.get(k) || 0) + 1); });
     return cnt.size ? `<div class="cat"><b>${n}</b>${[...cnt].map(([k, v]) => `<span>${esc(k)}${v > 1 ? ` ×${v}` : ''}</span>`).join('')}</div>` : '';
   }).join('') + (usedCables().length ? `<div class="cat"><b>線材</b>${usedCables().map(k => { const n = its.filter(o => o.cable && CABLE[o.cable] === k).length; return `<span><em style="background:${k.c}"></em>${esc(k.n)} ×${n}</span>`; }).join('')}</div>` : '');
+  const racks = its.filter(o => o.t === 'rack' || o.t === 'monx').map(o => esc(o.label || '')).filter(Boolean);
+  const where = {hsb1:'舞台後方左邊・鼓旁', hsb4:'RY1 下面', hsb2:'舞台後方右邊・KB 旁', hsb3:'無線機櫃上', hsb5:'無線機櫃上'};
+  const runs = its.filter(o => o.cable && o.label && ['multi', 'net', 'amb'].includes(o.cable)).map(o => `<li><em style="background:${CABLE[o.cable].c}"></em>${esc(o.label)}</li>`).join('');
+  const steps = [
+    ['擺機櫃', `<p>${racks.join('、')} 放在圖上右邊的虛線框（右台音控）。</p>`],
+    ['放接線盒', `<ul>${boxes.map(o => `<li><i>${no[o.id].charCodeAt(0) - 9311}</i><b>${esc(o.label || '')}</b> ${where[o.id] || ''}</li>`).join('')}</ul>`],
+    ['拉線', `<ul>${runs}</ul><p class="s">Multi 和網路線從 M1 機櫃拉出去，Ambience 拉回 M2；照圖上的路線走</p>`],
+    ['插線', `<p>照左右兩邊的表，盒子上第幾孔接什麼。</p><p class="s">表最右邊的小字：麥克風型號、要不要開 48V 幻象電源</p>`],
+  ].map(([t, h], i) => `<div class="st"><div class="sh"><span>${i + 1}</span>${t}</div>${h}</div>`).join('');
   const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了新視窗，請允許跳出視窗'); return; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(m.name)}・給廠商（A4）</title><style>
     .cats{border:.3mm solid #444;border-radius:1.5mm;padding:1mm 1.5mm;display:flex;flex-direction:column;gap:.6mm}
@@ -2517,7 +2528,12 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     table{width:100%;border-collapse:collapse;font-size:8.4pt;line-height:1.15}td{padding:.2mm 1.2mm;border-top:.1mm solid #ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30mm}
     tr:nth-child(even){background:#F5F2EC}td.p{color:#666;width:1%}td.n{font-weight:700;text-align:right;width:1%}td.d{color:#555;text-align:right;font-size:7.2pt}
     .ft{font-size:7pt;color:#555;padding:.6mm 1.5mm;border-top:.1mm solid #ddd}
-    .two{display:grid;grid-template-columns:1fr 1fr;gap:2mm}
+    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;flex:1;min-height:0}
+    .st{border:.3mm solid #444;border-radius:1.5mm;padding:1.2mm 1.6mm;font-size:8pt;line-height:1.35;overflow:hidden}
+    .sh{display:flex;align-items:center;gap:1.5mm;font-size:10.5pt;font-weight:700;margin-bottom:1mm}.sh span{background:#1d1d1b;color:#fff;border-radius:1mm;width:5.5mm;height:5.5mm;display:grid;place-items:center;font-size:9pt}
+    .st p{margin:0 0 1mm}.st .s{font-size:6.8pt;color:#555}.st ul{list-style:none;margin:0 0 1mm;padding:0}.st li{margin-bottom:.6mm}
+    .st li i{font-style:normal;background:#C2410C;color:#fff;border-radius:50%;width:4mm;height:4mm;display:inline-grid;place-items:center;font-weight:700;font-size:7pt;margin-right:1mm}
+    .st li em{display:inline-block;width:4mm;height:1.2mm;border-radius:1mm;vertical-align:middle;margin-right:1mm}
     .bar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:12px;justify-content:center;padding:10px;background:#1d1d1b;color:#fff;font-size:14px}
     .bar button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:8px 16px;background:#fff;color:#1d1d1b;cursor:pointer}
     [contenteditable]:focus{outline:none}td:focus,b:focus,span:focus,h1:focus{background:#FFF3C4}
@@ -2525,7 +2541,7 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
     @media print{.bar{display:none}}
   </style></head><body><div class="bar">點任何文字都可以直接改（只改這張紙，不會改到網站）<button onclick="print()">列印／存 PDF</button></div><div class="pg" contenteditable spellcheck="false">
     <div class="side">${col(L)}${tbl(card('hpM2'))}</div>
-    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・橘框號碼＝接線盒，對照左右的表・↓ 觀眾方向 ${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="two">${cats ? `<div class="cats">${cats}</div>` : '<div></div>'}${tbl(card('hpFlow'))}</div></div>
+    <div class="mid"><h1>${esc(m.name)}・舞台接線圖<small>宏匯廣場 Zepp New Taipei・${stamp()}・照下面 1 → 4 的順序做・${usedCables().map(k => `<span style="display:inline-block;width:7mm;height:1.1mm;background:${k.c};border-radius:1mm;vertical-align:middle;margin:0 1mm 0 3mm"></span>${esc(k.n)}`).join('')}</small></h1>${plot}<div class="steps">${steps}</div></div>
     <div class="side">${col(R)}</div>
   </div></body></html>`);
   w.document.close();
