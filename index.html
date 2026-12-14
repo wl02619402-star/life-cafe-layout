@@ -898,7 +898,7 @@ const isStored = o => !o.k && o.x > ROOMX && !(HH && EXPAND && (o.t === 'patch' 
 /* =========================================================
    尺寸與形狀
    ========================================================= */
-function CK(o) { return HH && (o.t === 'patch' || o.t === 'mixc') ? (EXPAND ? XK : 1.6) : 1; }   // 宏匯網頁上：表格放大 1.6 倍，比較好讀（存圖片／列印不受影響）
+function CK(o) { return HH && (o.t === 'patch' || o.t === 'mixc') ? (EXPAND ? XK : 2) : 1; }   // 宏匯網頁上：表格放大 1.6 倍，比較好讀（存圖片／列印不受影響）
 function bounds(o) { const b = bounds0(o), k = CK(o); return k === 1 ? b : {x0:b.x0 * k, y0:b.y0 * k, x1:b.x1 * k, y1:b.y1 * k}; }
 function bounds0(o) {   // 物件自己的座標系統（未旋轉）中的範圍
   if (o.k) {
@@ -2498,7 +2498,7 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
 }
 async function exportPNG() {
   const keep = HH ? items().map(o => [o, o.y]) : [];
-  EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯給廠商：表格放大 2 倍
+  EXPAND = true; LEAD = ''; XK = HH ? 2.6 : 1;   // 宏匯給廠商：表格放大 2.6 倍
   if (HH) {   // 給廠商的圖：每個接線盒的表放在它同一高度的左右兩邊，用虛線連到台上的盒子，一看就知道在哪裡
     const its = items(), side = {};
     Object.entries(CARD_OF).forEach(([b, c]) => {
@@ -2506,7 +2506,7 @@ async function exportPNG() {
       const left = bo.x < ROOM.w / 2; side[c] = [bo, left];
       co.x = left ? -co.w * XK / 2 - 90 : WING.x1 + 90 + co.w * XK / 2; co.y = bo.y;
     });
-    its.filter(o => (o.t === 'patch' || o.t === 'mixc') && o.x > ROOM.w).forEach(o => o.x = WING.x1 + 90 + o.w * XK / 2);   // 右邊的表排成同一欄
+    its.filter(o => o.t === 'patch' || o.t === 'mixc').forEach(o => { if (o.x > ROOM.w) o.x = WING.x1 + 90 + o.w * XK / 2; else if (o.x < 0) o.x = -o.w * XK / 2 - 90; });   // 兩邊的表各排成一欄，貼齊舞台外緣
     stackCards(its, true);
     const NUMS = ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].filter(id => Object.values(side).some(([bo]) => bo.id === id));
     const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="26" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 11}" font-size="32" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
