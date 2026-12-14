@@ -28,6 +28,8 @@ html,body{overscroll-behavior:none}
 @media (prefers-reduced-motion:reduce){.item,.fx,#toast{transition:none!important}}
 .hand{font-family:Iansui,"Kaiti TC","BiauKai",cursive}
 body.hh .hand{font-family:-apple-system,"PingFang TC",sans-serif}
+body.hh .item[data-id="hpFlow"]{display:none}
+body.hh .item[data-t="sub"],body.hh .item[data-t="ff"],body.hh .item[data-t="main"],body.hh .item[data-t="side"],body.hh .item[data-t="mon"]{opacity:.4}
 #app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);width:100%;height:100vh;height:100dvh}
 
 /* ---------- top bar ---------- */
@@ -920,7 +922,7 @@ function insFam(o) {   // 樂器種類 → 顏色
   return o.t === 'kit' || /drum|鼓/i.test(t) ? {c:'#B45309', bg:'#FEF3C7', n:'鼓'} : /bass/i.test(t) ? {c:'#6D28D9', bg:'#EDE9FE', n:'貝斯'} :
     /^(EG|AG)/i.test(t) ? {c:'#B91C1C', bg:'#FEE2E2', n:/^AG/i.test(t) ? '木吉他' : '電吉他'} : /^KB/i.test(t) ? {c:'#1D4ED8', bg:'#DBEAFE', n:'鍵盤'} : {c:'#475569', bg:'#F1F5F9', n:'樂器'};
 }
-const isStored = o => !o.k && o.x > ROOMX && !(HH && EXPAND && (o.t === 'patch' || o.t === 'mixc'));   // 存圖片時，右邊的表不算收起來的東西
+const isStored = o => !o.k && o.x > ROOMX && !(HH && (o.t === 'patch' || o.t === 'mixc'));   // 存圖片時，右邊的表不算收起來的東西
 
 /* =========================================================
    尺寸與形狀
@@ -1371,7 +1373,7 @@ function renderItems() {
     let n = nodes.get(o.id);
     if (!n) {
       n = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      n.setAttribute('class', 'item'); n.dataset.id = o.id;
+      n.setAttribute('class', 'item'); n.dataset.id = o.id; n.dataset.t = o.t;
       n.style.transform = tf(o); n._tf = tf(o); n.style.opacity = 0;
       $('#' + layerOf(o)).appendChild(n);
       nodes.set(o.id, n);
@@ -1497,7 +1499,7 @@ function renderList() {   // 音控架設：設備清單放在畫面右邊，不
   setHTML($('#layList'), '');
   g.classList.toggle('hidden', !a);
   if (!a) return;
-  if (!g.dataset.init) { g.dataset.init = 1; if (stage.clientWidth < 760 || (VIEW && stage.clientWidth / stage.clientHeight < 1.2)) g.classList.add('fold'); }   // 手機、直拿的 iPad 唯讀：先收起來，點標題打開   // 手機先收起來，點標題打開
+  if (!g.dataset.init) { g.dataset.init = 1; if (HH || stage.clientWidth < 760 || (VIEW && stage.clientWidth / stage.clientHeight < 1.2)) g.classList.add('fold'); }   // 手機、直拿的 iPad 唯讀：先收起來，點標題打開   // 手機先收起來，點標題打開
   const m = mode(), rows = gearList(m), done = m.done || {}, nDone = rows.filter(r => done[r.key]).length;
   setHTML(g, `<div class="gh" data-fold><b>設備清單</b><span>${nDone}/${rows.length} · 點標題收合</span></div>` + rows.map(r =>
     `<div class="gr${done[r.key] ? ' on' : ''}" data-row="${r.key}"><i></i>` +
@@ -1569,7 +1571,7 @@ function fit() {
   if (isAudio() && !roomEdit) {   // 音控架設：只看有設備的那一塊（右上角），放大好畫線
     const its = items().filter(o => !isStored(o));
     let e = its.length ? aabb(its) : {x0:ROOM.w - 700, y0:0, x1:ROOM.w, y1:400};
-    if (HH) { const cs = its.filter(o => o.t === 'patch' && o.id !== 'hpFlow'), c = cs.length ? aabb(cs) : {x0:0, x1:0}; e = {x0:Math.min(-60, c.x0), y0:-60, x1:Math.max(WING.x1 + 60, c.x1), y1:STAGE.d + 60}; }   // 宏匯：舞台加上兩邊的表一起放進畫面   // 宏匯：一打開就是舞台＋右台音控填滿畫面；兩邊收起來的表滑一下就看得到
+    if (HH) { const cs = its.filter(o => (o.t === 'patch' || o.t === 'mixc') && o.id !== 'hpFlow'), c = cs.length ? aabb(cs) : {x0:0, x1:0}; e = {x0:Math.min(-60, c.x0), y0:-60, x1:Math.max(WING.x1 + 60, c.x1), y1:STAGE.d + 60}; }   // 宏匯：舞台加上兩邊的表一起放進畫面   // 宏匯：一打開就是舞台＋右台音控填滿畫面；兩邊收起來的表滑一下就看得到
     const b = {x0:e.x0 - 50, y0:Math.max(-40, e.y0 - 50), x1:HH ? e.x1 + 50 : Math.min(ROOM.w + 40, e.x1 + 50), y1:e.y1 + 60};
     const side = W >= 760 && !$('#gear').classList.contains('fold') && !(HH && W / H < 1.2) ? 232 + 24 : 0, top = 70, pad = 14;
     const s = Math.min((W - side - pad * 2) / (b.x1 - b.x0), (H - top - pad - (side ? 8 : 70)) / (b.y1 - b.y0), 2.2);
