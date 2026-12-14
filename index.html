@@ -1335,12 +1335,28 @@ function fxSVG(f) {
   const R = `x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"`;
   switch (f.k) {
     case 'zone': return `<rect ${R} fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label(lab, fs, C.ink2)}`;
-    case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, C.blue)}`;
+    case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${HH ? '#9DB8E8' : C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, HH ? '#C8D7F2' : C.blue)}`;
     case 'dark': return `<rect ${R} rx="4" fill="#2B2A27" stroke="${C.ink}" stroke-width="2"/>${label(lab, fs, '#fff')}`;
     case 'pillar': return `<rect ${R} rx="5" fill="#E6E1D6" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
-    case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, C.ink2, f.vert)}`; }
+    case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, HH && f.y < STAGE.d ? '#D6D3C9' : C.ink2, f.vert)}`; }
     default: return `<rect ${R} rx="6" fill="#EFEBE3" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
   }
+}
+function hhStage(pts) {   // 宏匯舞台照實景畫：深色舞台地板、後方 LED 牆格子、兩側黑幕、台口
+  const W = ROOM.w, D = STAGE.d, X1 = WING.x1, led = {x0:W * 0.2, x1:W * 0.8, y0:24, y1:150};
+  let g = `<rect x="-200" y="${D}" width="${X1 + 400}" height="1600" fill="#E4DED2"/>` +   // 台下：水泥地
+    `<polygon points="${pts}" fill="#34352F"/>`;   // 舞台地板
+  for (let x = W / 4; x < X1; x += W / 4) g += `<path d="M${x} 0V${D}" stroke="#4A4B44" stroke-width="3"/>`;   // 地板接縫
+  g += `<path d="M0 ${D * 0.38}H${X1}M0 ${D * 0.7}H${X1}" stroke="#4A4B44" stroke-width="3"/>`;
+  g += `<rect x="${led.x0}" y="${led.y0}" width="${led.x1 - led.x0}" height="${led.y1 - led.y0}" fill="#5B5D57"/>`;   // 後方 LED 牆
+  for (let x = led.x0; x <= led.x1; x += 50) g += `<path d="M${x} ${led.y0}V${led.y1}" stroke="#8C8E86" stroke-width="2"/>`;
+  for (let y = led.y0; y <= led.y1; y += 42) g += `<path d="M${led.x0} ${y}H${led.x1}" stroke="#8C8E86" stroke-width="2"/>`;
+  g += `<text x="${W / 2}" y="${led.y1 + 40}" font-size="26" fill="#B9BAB2" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">後方 LED 牆</text>`;
+  [[0, 70], [W - 70, W]].forEach(([a, b]) => g += `<rect x="${a}" y="0" width="${b - a}" height="${D}" fill="#1B1C19"/>`);   // 兩側黑幕
+  g += `<rect x="0" y="0" width="${X1}" height="14" fill="#1B1C19"/>`;
+  g += `<rect x="0" y="${D - 26}" width="${X1}" height="26" fill="#23241F"/>`;   // 台口
+  g += `<polyline points="${pts}" fill="none" stroke="#141512" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/><path d="M0 ${D}H${X1}" stroke="#141512" stroke-width="5"/>`;
+  return g;
 }
 function baseSVG(withStore) {
   const pts = WALL.map(p => p.join(',')).join(' ');
@@ -1348,9 +1364,7 @@ function baseSVG(withStore) {
       <text class="hand" x="${STORE.x + 20}" y="${STORE.y - 16}" font-size="24" fill="${C.ink2}">收納區 · 這個模式沒擺出來的</text></g>` : '';
   if (HH) return `<rect x="-3000" y="-3000" width="8000" height="8000" fill="#F6F4EE"/>` + store +
     `<rect x="-200" y="${STAGE.d}" width="${WING.x1 + 400}" height="${ROOM.h - STAGE.d}" fill="#FFFEFB"/>` +
-    `<polygon points="${pts}" fill="#ECE6DA"/>` +
-    `<polyline points="${pts}" fill="none" stroke="${C.ink}" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/>` +
-    `<path d="M0 ${STAGE.d}H${WING.x1}" stroke="${C.ink}" stroke-width="4"/>` +
+    hhStage(pts) +
     `<text class="hand" x="${ROOM.w / 2}" y="${STAGE.d + 110}" font-size="22" fill="${C.ink2}" text-anchor="middle">↑ 舞台前緣（台高 1.2 公尺）</text>` +
     `<g transform="translate(40,${STAGE.d + 105})"><path d="M0 -7V7M0 0H${100 * HK}M${100 * HK} -7V7" stroke="${C.ink2}" stroke-width="2.2" fill="none"/>` +
     `<text class="hand" x="${100 * HK + 14}" y="8" font-size="22" fill="${C.ink2}">1 公尺</text></g>`;
