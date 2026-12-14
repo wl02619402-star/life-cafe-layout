@@ -55,8 +55,7 @@ button.brand{background:none;border:0;color:inherit;cursor:pointer;display:flex;
 
 /* ---------- stage ---------- */
 #stage{position:relative;overflow:hidden;touch-action:none;min-height:0}
-#svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#world{transform-origin:0 0;will-change:transform}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;overflow:visible;will-change:transform}
 .item{transition:transform .55s cubic-bezier(.2,.75,.25,1),opacity .3s}
 .live .item,.live .fx{transition:none!important}
 .fx{transition:transform .3s}
@@ -1517,9 +1516,18 @@ function renderAll() {
    ========================================================= */
 const cam = {s:1, tx:0, ty:0};
 let camTouched = false;
-let camRaf = 0;   // 移動畫面：一個畫格只更新一次，用 GPU 位移，不重畫內容
-function applyCam() { if (!camRaf) camRaf = requestAnimationFrame(() => { camRaf = 0; applyCamNow(); }); }
-function applyCamNow() { world.style.transform = `translate(${cam.tx.toFixed(2)}px,${cam.ty.toFixed(2)}px) scale(${cam.s.toFixed(4)})`; renderSel(); if (ted) ted.place(); if (meas) drawMeas(); }
+let camRaf = 0, camDone = null, camC = null;   // 移動畫面：只搬整張圖（顯示卡做），停下來才真的重畫
+function applyCam() {
+  if (camC && camC.s === cam.s) {
+    svg.style.transform = `translate3d(${(cam.tx - camC.tx).toFixed(1)}px,${(cam.ty - camC.ty).toFixed(1)}px,0)`;
+    clearTimeout(camDone); camDone = setTimeout(applyCamNow, 140); return;
+  }
+  if (!camRaf) camRaf = requestAnimationFrame(() => { camRaf = 0; applyCamNow(); });
+}
+function applyCamNow() {
+  clearTimeout(camDone); camC = {...cam}; svg.style.transform = '';
+  world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); if (meas) drawMeas();
+}
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
   const narrow = W / H < 1.25;
@@ -1548,7 +1556,7 @@ function zoomAt(f, sx, sy) {
   const ns = clamp(cam.s * f, 0.12, 5); const k = ns / cam.s;
   cam.tx = sx - (sx - cam.tx) * k; cam.ty = sy - (sy - cam.ty) * k; cam.s = ns; camTouched = true; applyCam();
 }
-function local(e) { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function local(e) { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 function toW([sx, sy]) { return [(sx - cam.tx) / cam.s, (sy - cam.ty) / cam.s]; }
 function toS([wx, wy]) { return [wx * cam.s + cam.tx, wy * cam.s + cam.ty]; }
 
@@ -1577,7 +1585,7 @@ function tapOpen(o, w) {   // 點表的標題列＝展開／收起（點下面�
 }
 function editAt(m) {   // 在這個點底下的東西進編輯
   if (VIEW) return;
-  const r = svg.getBoundingClientRect(), el = document.elementFromPoint(m[0] + r.left, m[1] + r.top), n = el && el.closest('#layItems [data-id]');
+  const r = stage.getBoundingClientRect(), el = document.elementFromPoint(m[0] + r.left, m[1] + r.top), n = el && el.closest('#layItems [data-id]');
   const o = n && obj(n.dataset.id);
   if (o) { sel = new Set([o.id]); renderSel(); editText(o); }
 }
@@ -2236,7 +2244,7 @@ $('#tray').addEventListener('pointerdown', e => {
 });
 window.addEventListener('pointermove', e => {
   if (!tdrag || e.pointerId !== tdrag.pid || tdrag.key === 'path' || tdrag.key === 'rows' || CABLE[tdrag.key]) return;
-  const r = svg.getBoundingClientRect();
+  const r = stage.getBoundingClientRect();
   const over = e.clientY < r.bottom - 4 && e.clientY > r.top;
   if (!tdrag.id) {
     if (!over || Math.hypot(e.clientX - tdrag.sx, e.clientY - tdrag.sy) < 8) return;
@@ -2260,7 +2268,7 @@ function endTray(e) {
   const t = tdrag; tdrag = null; drag = null;
   world.classList.remove('live');
   if (t.id) {
-    const r = svg.getBoundingClientRect();
+    const r = stage.getBoundingClientRect();
     if (e.type === 'pointercancel' || e.clientY > r.bottom) {   // 拖回下面＝不要了
       S = JSON.parse(undoS.pop()); sel.clear(); renderAll(); return;
     }
