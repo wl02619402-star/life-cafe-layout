@@ -2586,18 +2586,24 @@ function printA4() {
   }
   return printA4Old();
 }
-async function printBlob(blob) {   // 把圖片放進一張 A4 橫向，用這一頁直接印（不用跳出視窗，Safari 和 Chrome 都不會印出空白）
+async function printBlob(blob) {   // 先在畫面上給你看 A4 預覽，按「列印」才印——Safari 只允許「你親手按的」列印，等圖做好才自動叫列印會被擋掉
   const url = URL.createObjectURL(blob), el = document.createElement('div'), st = document.createElement('style');
-  el.id = 'printSheet'; el.innerHTML = `<img src="${url}" alt="">`;
-  st.textContent = `#printSheet{display:none}@page{size:A4 landscape;margin:8mm}
+  el.id = 'printSheet';
+  el.innerHTML = `<div class="pbar"><span>A4 橫向預覽</span><button class="btn sec" data-x>關閉</button><button class="btn pri" data-p>列印</button></div><div class="ppg"><img src="${url}" alt=""></div>`;
+  st.textContent = `@page{size:A4 landscape;margin:8mm}
+    #printSheet{position:fixed;inset:0;z-index:9999;background:rgba(30,29,26,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+    #printSheet .pbar{display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:8px 8px 8px 16px;font:500 15px -apple-system,'PingFang TC',sans-serif;color:#2a2925}
+    #printSheet .pbar span{margin-right:8px}
+    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(92vw,(100vh - 140px)*1.414);display:flex;align-items:center;justify-content:center;padding:2.7%}
+    #printSheet .ppg img{max-width:100%;max-height:100%;object-fit:contain}
     @media print{html,body{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important}body>*:not(#printSheet){display:none!important}
-      #printSheet{display:flex!important;position:static!important;width:277mm;height:186mm;margin:0;align-items:center;justify-content:center;overflow:hidden}
-      #printSheet img{max-width:100%;max-height:100%;object-fit:contain}}`;
+      #printSheet{position:static!important;background:none!important;padding:0!important;display:block!important}#printSheet .pbar{display:none!important}
+      #printSheet .ppg{box-shadow:none!important;width:277mm!important;height:186mm!important;aspect-ratio:auto!important;padding:0!important;overflow:hidden}}`;
   document.head.append(st); document.body.append(el);
-  try { await el.querySelector('img').decode(); } catch (e) {}
-  const done = () => { el.remove(); st.remove(); URL.revokeObjectURL(url); removeEventListener('afterprint', done); };
-  addEventListener('afterprint', done);
-  setTimeout(() => window.print(), 50);
+  const close = () => { el.remove(); st.remove(); URL.revokeObjectURL(url); };
+  el.querySelector('[data-x]').onclick = close;
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  el.querySelector('[data-p]').onclick = () => window.print();   // 直接在你按下去的那一刻印
 }
 function printA4Old() {   // 舊的步驟版（目前只給非宏匯用）：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
@@ -2698,7 +2704,7 @@ async function exportPNG0(pw = null) {
     (A ? usedCables().map((k, i, all) => `<g transform="translate(${E.x0 + all.slice(0, i).reduce((t, q) => t + 110 + textW(q.n, 24), 0)},${top + 120})"><path d="M0 0H56" stroke="${k.c}" stroke-width="6" stroke-linecap="round"${dsh(k, '14 9', '0.1 12')}/><text x="68" y="8" font-size="24" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">${k.n}</text></g>`).join('') : '');
   const chars = [...new Set((body.replace(/<[^>]+>/g, '') + title).replace(/&[a-z]+;/g, ''))].join('');
   const font = await fontCSS(chars);
-  const K = Math.min(HH ? 3 : 2, Math.sqrt(64e6 / (B.w * B.h)));   // 宏匯給廠商：放大 3 倍（太大的圖手機打不開，所以有上限）
+  const K = Math.min(HH ? 3 : 2, Math.sqrt((pw ? 14e6 : 64e6) / (B.w * B.h)));   // 印 A4 用小一點的圖（約 300dpi），Safari / iPad 太大的圖會印出空白   // 宏匯給廠商：放大 3 倍（太大的圖手機打不開，所以有上限）
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * K}" height="${B.h * K}">
     <style>${font}.hand{font-family:${HH ? "-apple-system,'PingFang TC',sans-serif" : 'Iansui,"Kaiti TC",cursive'}}</style>${svg.querySelector('defs').outerHTML}
     <rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="#F6F4EE"/>${body}</svg>`;
