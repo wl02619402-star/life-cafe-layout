@@ -246,7 +246,7 @@ body.editing #laySel,body.editing #ctx{display:none}
         <g id="layFx"></g>
         <g id="layItems"><g id="lPath"></g><g id="lChair"></g><g id="lFurn"></g><g id="lCab"></g><g id="lEq"></g><g id="lText"></g></g>
         <g id="layDraft"></g>
-        <g id="laySel"></g><g id="layMeas"></g><g id="layNum" pointer-events="none"></g><g id="layPop" pointer-events="none"></g>
+        <g id="laySel"></g><g id="layMeas"></g><g id="layNum" pointer-events="none"></g><g id="layLead"></g><g id="layPop" pointer-events="none"></g>
       </g>
     </svg>
     <div id="walls"></div>
@@ -1623,7 +1623,7 @@ function applyCam() {
 }
 function applyCamNow() {
   clearTimeout(camDone); camC = {...cam}; $('#walls').style.transform = svg.style.transform = TILT_T(); if (TILT) drawWalls();
-  world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); if (meas) drawMeas();
+  world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); leadHandles(); if (ted) ted.place(); if (meas) drawMeas();
 }
 function fit() {
   const W = stage.clientWidth, H = stage.clientHeight;
@@ -1710,7 +1710,10 @@ svg.addEventListener('pointerdown', e => {
   if (e.button === 1 || spaceDown) { drag = {type:'pan', sp, cam:{...cam}}; return; }
   if (drawMode) { draft = [w.map(Math.round)]; return; }
   if (measMode) { meas = {a:w, b:w, live:true}; drawMeas(); return; }
-  if (VIEW || TILT) { drag = {type:'pan', sp, cam:{...cam}}; return; }   // 唯讀或立體看：只能拖畫面   // 唯讀：只能拖畫面、縮放、量距離
+  if (VIEW || TILT) { drag = {type:'pan', sp, cam:{...cam}}; return; }   // 唯讀或立體看：只能拖畫面
+  const ldEl = e.target.closest('[data-lead]');
+  if (ldEl) { const c = items().find(o => o.id === ldEl.dataset.lead), L = LEADS[ldEl.dataset.lead]; if (c && L) { snap(); c.lead = L.bends.map(p => p.slice()); drag = {type:'lead', c, i:+ldEl.dataset.i}; } return; }
+  if (e.target.closest('[data-leadpath]')) return;   // 唯讀：只能拖畫面、縮放、量距離
   const hEl = e.target.closest('[data-h]');
   if (hEl && sel.size === 1) {
     const o = selObjs()[0];
@@ -1751,6 +1754,11 @@ svg.addEventListener('pointermove', e => {
     return;
   }
   const w = toW(sp);
+  if (drag && drag.type === 'lead') {   // 拖轉角：靠近前後點的水平／垂直線時自動對齊，比較好拉出直角
+    const L = LEADS[drag.c.id], k = drag.i + 1, nb = L ? [L.pts[k - 1], L.pts[k + 1]].filter(Boolean) : [], t = clamp(12 / cam.s, 10, 60), p = w.map(Math.round);
+    nb.forEach(q => { if (Math.abs(p[0] - q[0]) < t) p[0] = q[0]; if (Math.abs(p[1] - q[1]) < t) p[1] = q[1]; });
+    drag.c.lead[drag.i] = p; drag.moved = true; numSVG(); return;
+  }
   if (meas && meas.live) { meas.b = magnet(w); drawMeas(); return; }
   if (draft) {
     const l = draft[draft.length - 1];
@@ -1904,6 +1912,7 @@ function rerouteHH() {   // 宏匯：搬了機櫃或接線盒，Multi 線和網�
 function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
+  if (drag && drag.type === 'lead') { if (!drag.moved) undoS.pop(), syncUndo(); drag = null; save(); return; }
   if (pinch) {
     if (ptrs.size < 2) {   // 兩隻手指一起點一下（沒有縮放、沒有移動）＝編輯
       const p = pinch; pinch = null;
@@ -1950,6 +1959,17 @@ function endPtr(e) {
   finishDrag(d); renderSel();
 }
 svg.addEventListener('pointerup', endPtr);
+svg.addEventListener('dblclick', e => {   // 虛線：白點上點兩下＝刪掉這個轉角；虛線上點兩下＝在那裡加一個轉角
+  const at = document.elementsFromPoint(e.clientX, e.clientY), h = at.find(x => x.dataset && x.dataset.lead), pe = at.find(x => x.dataset && x.dataset.leadpath); if (!h && !pe) return;   // 拖畫面時指標被抓住，e.target 不準，改用座標找
+  e.stopPropagation(); e.preventDefault();
+  const cid = (h || pe).dataset[h ? 'lead' : 'leadpath'], c = items().find(o => o.id === cid), L = LEADS[cid]; if (!c || !L) return;
+  snap(); c.lead = L.bends.map(p => p.slice());
+  if (h) c.lead.splice(+h.dataset.i, 1);
+  else { const w = toW(local(e)); let bi = 0, bd = Infinity;
+    for (let i = 0; i < L.pts.length - 1; i++) { const [a, b] = [L.pts[i], L.pts[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((w[0] - a[0]) * dx + (w[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(a[0] + dx * t - w[0], a[1] + dy * t - w[1]); if (d < bd) { bd = d; bi = i; } }
+    c.lead.splice(bi, 0, w.map(Math.round)); }
+  save(); numSVG();
+});
 svg.addEventListener('pointercancel', endPtr);
 svg.addEventListener('wheel', e => {
   e.preventDefault();
@@ -2525,8 +2545,19 @@ async function copyView() {   // 把別人分享的模式加進自己這台的�
 }
 function numSVG() {   // 宏匯網頁上：接線盒橘框＋號碼，對應的表旁邊也有同一個號碼
   setHTML($('#layNum'), HH && isAudio() ? numMarkup() : '');
+  leadHandles();
 }
+function leadHandles() {   // 虛線可以改：每個轉角一個白點，拖它就能移動；在虛線上點兩下加轉角，在白點上點兩下刪掉
+  const el = $('#layLead'); if (!el) return;
+  if (!HH || VIEW || TILT || EXPAND || !isAudio()) { setHTML(el, ''); return; }
+  const rr = clamp(9 / cam.s, 12, 70), hw = clamp(14 / cam.s, 16, 90);
+  const E = Object.entries(LEADS);   // 先畫全部的線（點兩下加轉角用），再畫全部的白點，白點才不會被別條線蓋住
+  setHTML(el, E.map(([cid, L]) => `<path data-leadpath="${cid}" d="M${L.pts.map(p => p.join(' ')).join('L')}" fill="none" stroke="transparent" stroke-width="${hw}" style="cursor:copy"/>`).join('') +
+    E.map(([cid, L]) => L.bends.map((p, i) => `<circle data-lead="${cid}" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${rr}" fill="#fff" stroke="#F97316" stroke-width="${rr * 0.35}" style="cursor:move"/>`).join('')).join(''));
+}
+let LEADS = {};
 function numMarkup() {
+  LEADS = {};
   const its = items(), g = id => its.find(o => o.id === id && !isStored(o));
   const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="24" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 10}" font-size="30" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
   let n = 0;
@@ -2534,8 +2565,14 @@ function numMarkup() {
     const b = g(id), c = g(CARD_OF[id]); if (!b) return ''; n++;
     const bb = aabb([b]); let out = `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` + badge(bb.x0 - 6, bb.y0 - 6, n);
     if (c) { const cb = aabb([c]), left = c.x < b.x, bx = left ? cb.x1 + 30 : cb.x0 - 30, by = cb.y0 + 30, y0 = (bb.y0 + bb.y1) / 2;
-      const gx = left ? Math.min(-22 - n * 14, cb.x1 + 80) : Math.max(WING.x1 + 22 + n * 14, cb.x0 - 80);   // 虛線從盒子橫著出到舞台外的走道，再轉彎接到表的號碼
-      out = `<path d="M${left ? bb.x0 - 6 : bb.x1 + 6} ${y0}H${gx}V${by}H${left ? bx + 24 : bx - 24}" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="18 10" stroke-linejoin="round"/>` + out + badge(bx, by, n); }
+      const gx = left ? Math.min(-22 - n * 14, cb.x1 + 80) : Math.max(WING.x1 + 22 + n * 14, cb.x0 - 80);   // 預設：從盒子橫著出到舞台外的走道，再轉彎接到表的號碼
+      const bends = c.lead || [[gx, y0], [gx, by]];   // c.lead＝自己拖過的轉角點
+      const r = {x0:bb.x0 - 6, y0:bb.y0 - 6, x1:bb.x1 + 6, y1:bb.y1 + 6}, f = bends[0] || [bx, by];
+      const st = f[0] < r.x0 || f[0] > r.x1 ? [f[0] < r.x0 ? r.x0 : r.x1, clamp(f[1], r.y0, r.y1)] : [clamp(f[0], r.x0, r.x1), f[1] < r.y0 ? r.y0 : r.y1];   // 起點：盒子朝第一個轉角的那一邊
+      const l = bends[bends.length - 1] || st, dl = Math.hypot(l[0] - bx, l[1] - by) || 1, en = [bx + (l[0] - bx) / dl * 24, by + (l[1] - by) / dl * 24];
+      const pts = [st, ...bends, en];
+      LEADS[c.id] = {pts, bends};
+      out = `<path d="M${pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="18 10" stroke-linejoin="round"/>` + out + badge(bx, by, n); }
     return out;
   }).join('');
 }
@@ -2932,7 +2969,7 @@ async function open3D() {
   box.append(r.domElement);
   const sc = new THREE.Scene(); sc.background = new THREE.Color('#1a1b19'); sc.fog = new THREE.Fog('#1a1b19', 45, 90);
   const cam3 = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-  const ctl = new OC(cam3, r.domElement); ctl.enableDamping = true; ctl.screenSpacePanning = true; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 0.8; ctl.maxDistance = 60; ctl.zoomSpeed = 1.2;
+  const ctl = new OC(cam3, r.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.rotateSpeed = 0.35; ctl.panSpeed = 0.45; ctl.screenSpacePanning = true; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 0.8; ctl.maxDistance = 60; ctl.zoomSpeed = 0.9; ctl.zoomToCursor = true;   // 滾輪／兩指捏：往游標或手指的位置放大，想看哪裡就縮放哪裡
   ctl.touches = {ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN};
   const tex = (w, h, draw, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
   const std = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color, roughness:.8, metalness:.05}, o));
@@ -2953,8 +2990,8 @@ async function open3D() {
   const back = mesh(new THREE.PlaneGeometry(sw + 4, 9), drape(sw + 4), 0, SH + 4.5, -sd / 2 - 0.3, false);
   const ledW = W * U * 0.6; mesh(new THREE.BoxGeometry(ledW, 3.6, 0.12), std('#fff', {map:ledT, roughness:.4, metalness:.3, emissive:'#222', emissiveMap:ledT, emissiveIntensity:.25}), (W * 0.5 - X1 / 2) * U, SH + 0.3 + 1.8, -sd / 2 - 0.15);
   [0.15, 0.45, 0.75].forEach(f => [-1, 1].forEach(s => { const z = -sd / 2 + sd * f, x = s < 0 ? -sw / 2 + 0.2 : (W - X1 / 2) * U - 0.2;
-    const leg = mesh(new THREE.PlaneGeometry(2.4, 8), drape(2.4), x - s * 0.6, SH + 4, z, false); DR.push(leg); leg.rotation.y = s * Math.PI / 2.3; leg.material.side = THREE.DoubleSide; }));
-  [-1, 1].forEach(s => { const sd2 = mesh(new THREE.PlaneGeometry(sd + 2, 9), drape(sd), s * (sw / 2 + 0.6), SH + 4.5, 0, false); DR.push(sd2); sd2.rotation.y = -s * Math.PI / 2; sd2.material.side = THREE.DoubleSide; });
+    const leg = mesh(new THREE.PlaneGeometry(2.4, 8), drape(2.4), x - s * 0.6, SH + 4, z, false); DR.push(leg); leg.rotation.y = -s * Math.PI / 2.3; }));   // 黑幕只畫朝舞台那一面，從外面看是透明的，不會擋住
+  [-1, 1].forEach(s => { const sd2 = mesh(new THREE.PlaneGeometry(sd + 2, 9), drape(sd), s * (sw / 2 + 0.6), SH + 4.5, 0, false); DR.push(sd2); sd2.rotation.y = -s * Math.PI / 2; });
   const cab = std('#2a2b28', {roughness:.6}), grill = std('#111', {roughness:.9});
   [-1, 1].forEach(s => { const x = s < 0 ? -sw / 2 - 1.6 : (W - X1 / 2) * U + 1.6;   // 兩側主喇叭
     for (let i = 0; i < 4; i++) { const m = bx(1.1, 0.42, 0.7, cab, x, SH + 3.4 - i * 0.46, -0.5); m.rotation.y = -s * 0.25; } });
@@ -2973,13 +3010,50 @@ async function open3D() {
     g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, w, c.height, 18); g.fill();
     if (badge) { g.fillStyle = '#fff'; g.beginPath(); g.arc(24 + fs * 0.45, c.height / 2, fs * 0.45, 0, 7); g.fill(); g.fillStyle = bg; g.textAlign = 'center'; g.fillText(badge, 24 + fs * 0.45, c.height / 2 + fs * 0.35); }
     g.fillStyle = fg; g.textAlign = 'left'; g.fillText(txt, 24 + bw, c.height / 2 + fs * 0.35);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:false})); s.renderOrder = 9; s.scale.set(h * w / c.height, h, 1); sc.add(s); return s; };
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, sizeAttenuation:false})); s.renderOrder = 9; const q = h * 0.075; s.scale.set(q * w / c.height, q, 1); sc.add(s); return s; };   // 字牌會被牆擋住；在畫面上大小固定，拉近不會變超大
+  // 控台：照 Yamaha 官方尺寸做出大概的樣子（CL5：寬 1053×深 667mm，推桿 16+8+8+2；PM10 CS-R10：寬 1549×深 848mm，兩個 15 吋觸控螢幕，推桿 12+12+12+2）
+  const desk = (kind, x, y, z, ry) => {
+    const pm = kind === 'pm10', W = pm ? 1.549 : 1.053, D = pm ? 0.848 : 0.667, banks = pm ? [12, 12, 12, 2] : [16, 8, 8, 2];
+    const G = new THREE.Group(); G.position.set(x, y, z); G.rotation.y = ry; sc.add(G);
+    const add = (geo, mat, px, py, pz, par = G) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true; par.add(m); return m; };
+    const dark = std('#2a2b2f', {roughness:.5, metalness:.3}), Y0 = 0.74, fd = D * 0.56, rd = D * 0.5;
+    add(new THREE.BoxGeometry(W + 0.16, 0.04, D + 0.14), std('#202020', {roughness:.7}), 0, Y0 - 0.02, 0);   // 桌子
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(new THREE.BoxGeometry(0.04, Y0 - 0.04, 0.04), std('#444', {metalness:.6}), a * (W / 2), (Y0 - 0.04) / 2, b * (D / 2)));
+    // 前段：推桿區
+    const n = banks.reduce((a, b) => a + b, 0) + banks.length - 1, sw = (W - 0.08) / n;
+    const fT = tex(1024, Math.round(1024 * fd / W), (g, w, h) => { g.fillStyle = '#18191b'; g.fillRect(0, 0, w, h); let k = 0;
+      banks.forEach((b, bi) => { for (let i = 0; i < b; i++, k++) { const cx = (0.04 + (k + 0.5) * sw) / W * w, s = sw / W * w;
+        g.fillStyle = '#2c2e31'; g.fillRect(cx - s * 0.44, 4, s * 0.88, h - 8);
+        g.fillStyle = bi === banks.length - 1 ? '#f2a33a' : '#3ddc84'; g.fillRect(cx - s * 0.3, h * 0.06, s * 0.6, h * 0.05);   // ON
+        g.fillStyle = '#f59e0b'; g.fillRect(cx - s * 0.3, h * 0.14, s * 0.6, h * 0.04);   // CUE
+        g.fillStyle = '#ddd'; g.fillRect(cx - s * 0.3, h * 0.21, s * 0.6, h * 0.04);   // SEL
+        g.fillStyle = '#6ee7ff'; g.fillRect(cx - s * 0.32, h * 0.28, s * 0.64, h * 0.035);   // 名字小螢幕
+        g.fillStyle = '#000'; g.fillRect(cx - 1.5, h * 0.36, 3, h * 0.58); } k++; }); });
+    const front = add(new THREE.BoxGeometry(W, 0.09, fd), [dark, dark, std('#fff', {map:fT, roughness:.55}), dark, dark, dark], 0, Y0 + 0.045, D / 2 - fd / 2);
+    let k = 0; const capM = std('#d9d9d6', {roughness:.4}), capR = std('#e14b3b', {roughness:.4});
+    banks.forEach((b, bi) => { for (let i = 0; i < b; i++, k++) { const fx = -W / 2 + 0.04 + (k + 0.5) * sw, fz = D / 2 - fd + fd * (0.42 + 0.45 * ((k * 37 % 11) / 11));
+      add(new THREE.BoxGeometry(sw * 0.62, 0.022, 0.03), bi === banks.length - 1 ? capR : capM, fx, Y0 + 0.1, fz); } k++; });
+    // 後段：斜面上的螢幕和旋鈕
+    const R = new THREE.Group(); R.position.set(0, Y0 + 0.09, D / 2 - fd); R.rotation.x = -0.38; G.add(R);
+    const rT = tex(1024, Math.round(1024 * rd / W), (g, w, h) => { g.fillStyle = '#1c1d20'; g.fillRect(0, 0, w, h);
+      const scr = (x0, x1) => { const X0 = x0 * w, X1 = x1 * w, y0 = h * 0.12, y1 = h * 0.9; g.fillStyle = '#0b1220'; g.fillRect(X0 - 6, y0 - 6, X1 - X0 + 12, y1 - y0 + 12);
+        const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#1e3a5f'); gr.addColorStop(1, '#0f1d33'); g.fillStyle = gr; g.fillRect(X0, y0, X1 - X0, y1 - y0);
+        const cw = (X1 - X0) / 16; for (let i = 0; i < 16; i++) { const c = ['#38bdf8', '#a3e635', '#f472b6', '#facc15'][i % 4], mh = (y1 - y0) * (0.25 + ((i * 53) % 13) / 20);
+          g.fillStyle = '#ffffff22'; g.fillRect(X0 + i * cw + 3, y0 + 6, cw - 6, (y1 - y0) * 0.16); g.fillStyle = c; g.fillRect(X0 + i * cw + cw * 0.35, y1 - 8 - mh * 0.6, cw * 0.3, mh * 0.6); } };
+      const knobs = (x0, x1, rows) => { const cols = Math.round((x1 - x0) * w / 44); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const cx = x0 * w + (c + 0.5) * (x1 - x0) * w / cols, cy = h * (0.18 + r * 0.7 / rows);
+        g.fillStyle = '#0d0d0e'; g.beginPath(); g.arc(cx, cy, 12, 0, 7); g.fill(); g.strokeStyle = ['#f87171', '#60a5fa', '#fbbf24', '#34d399'][r % 4]; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 15, 2.4, 2.4 + 3.5); g.stroke(); } };
+      if (pm) { scr(0.03, 0.31); scr(0.34, 0.62); knobs(0.66, 0.98, 5); } else { knobs(0.02, 0.3, 5); scr(0.34, 0.66); knobs(0.7, 0.98, 4); } });
+    add(new THREE.BoxGeometry(W, 0.05, rd), [dark, dark, std('#fff', {map:rT, roughness:.35, emissive:'#ffffff', emissiveMap:rT, emissiveIntensity:.35}), dark, dark, dark], 0, 0.025, -rd / 2, R);
+    add(new THREE.BoxGeometry(W, 0.18, 0.05), dark, 0, Y0 + 0.09, -D / 2 + 0.03);   // 後背
+    label(pm ? 'FOH 音控台・RIVAGE PM10' : 'CL5 監聽台', '#22211F', '#fff', 0.26).position.set(x, y + 1.55, z);
+  };
   // 設備（照平面圖的位置）
   const NUMS = {hsb1:'1', hsb4:'2', hsb2:'3', hsb3:'4', hsb5:'5'};
   const its = items(), on = o => o.y < D && o.y > 0 && o.x > 0 && o.x < X1, top = o => on(o) ? SH : 0;
   its.forEach(o => { if (o.cable || o.t === 'path' || o.t === 'patch' || o.t === 'mixc' || o.t === 'text') return; const [x, z] = P(o.x, o.y), y = top(o), ow = (o.w || 100) * U, oh = (o.h || 60) * U;
     if (o.t === 'sbox') { bx(0.62, 0.28, 0.42, std('#d9561a', {roughness:.45, metalness:.2, emissive:'#5a1d05', emissiveIntensity:.4}), x, y, z); label(o.label, '#C2410C', '#fff', 0.34, NUMS[o.id]).position.set(x, y + 0.95, z); }
-    else if (o.t === 'rack' || o.t === 'monx') { bx(ow * 0.9, o.t === 'monx' ? 0.9 : 1.3, oh * 0.9, std('#fff', {map:rackT, roughness:.45, metalness:.35}), x, y, z); label(o.label, '#22211F', '#fff', 0.26).position.set(x, y + (o.t === 'monx' ? 1.3 : 1.7), z); }
+    else if (o.t === 'monx') desk('cl5', x, y, z, x > 0 ? Math.PI / 2 : -Math.PI / 2);   // 監聽台面向舞台
+    else if (o.t === 'rack') { bx(ow * 0.9, 1.3, oh * 0.9, std('#fff', {map:rackT, roughness:.45, metalness:.35}), x, y, z); label(o.label, '#22211F', '#fff', 0.26).position.set(x, y + 1.7, z); }
     else if (o.t === 'kit') { const g = std('#7f1d1d', {roughness:.4}), sk = std('#f1ede3', {roughness:.7}), br = std('#c9a227', {metalness:.9, roughness:.25}), st = std('#888', {metalness:.8, roughness:.3});
       const kick = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.45, 32), g, x, y + 0.3, z + 0.1); kick.rotation.x = Math.PI / 2;
       [[-0.32, -0.1, 0.17, 0.55], [0.3, -0.15, 0.15, 0.7], [-0.15, -0.3, 0.12, 0.72], [0.15, -0.32, 0.13, 0.72], [0.45, 0.2, 0.2, 0.5]].forEach(([dx, dz, rr, hh]) => { mesh(new THREE.CylinderGeometry(rr, rr, 0.16, 28), g, x + dx, y + hh, z + dz); mesh(new THREE.CylinderGeometry(rr * 0.98, rr * 0.98, 0.01, 28), sk, x + dx, y + hh + 0.085, z + dz); });
@@ -2994,7 +3068,7 @@ async function open3D() {
       label(o.label, '#BE185D', '#fff', 0.26).position.set(x, y + 1.85, z); }
     else if (o.t === 'side') { bx(0.55, 1.0, 0.5, cab, x, y, z); }
     else if (o.t === 'mon') { const m = bx(0.6, 0.32, 0.45, cab, x, y, z); m.rotation.x = -0.35; }
-    else if (o.t === 'booth' && !on(o)) { bx(ow, 0.9, oh, std('#6b5a43'), x, y, z); label(o.label || 'FOH', '#22211F', '#fff', 0.3).position.set(x, y + 1.3, z); }
+    else if (o.t === 'booth' && !on(o)) desk(/PM10/i.test(o.label || '') ? 'pm10' : 'cl5', x, y, z, 0);
   });
   // 線材：沿著平面圖的路線，貼著台面走
   its.filter(o => o.cable && o.pts && ['multi', 'net', 'amb'].includes(o.cable)).forEach(o => {
@@ -3005,8 +3079,12 @@ async function open3D() {
   label('觀眾席', '#ffffffcc', '#222', 0.5).position.set(0, 1.2, sd / 2 + 6);
   // 鏡頭：像從觀眾席斜上方看
   const [rkx, rkz] = P(...(() => { const r = its.find(o => o.t === 'rack'); return r ? [r.x, r.y] : [X1 - 200, D - 300]; })());
-  const VIEWS = {觀眾席:[[0, 9.5, sd / 2 + 15], [0, SH + 0.6, -0.8]], 正上方:[[0, 26, 0.01], [0, SH, 0]], 舞台左側:[[-sw / 2 - 9, 6, 2], [0, SH, 0]], 舞台右側:[[sw / 2 + 9, 6, 2], [0, SH, 0]],
-    機櫃旁:[[rkx - 2.5, SH + 2.6, rkz + 3.5], [rkx, SH + 0.6, rkz]], 從鼓手看:[[(560 - X1 / 2) * U, SH + 1.7, (640 - D / 2) * U - 0.6], [0, SH + 0.8, sd / 2]]};
+  const VIEWS = {觀眾席:[[0, 9.5, sd / 2 + 15], [0, SH + 0.6, -0.8]], 正上方:[[0, 26, 0.01], [0, SH, 0]],
+    機櫃旁:[[rkx - 2.5, SH + 2.6, rkz + 3.5], [rkx, SH + 0.6, rkz]],
+    ...(() => { const v = {}, fo = its.find(o => o.t === 'booth'), mo = its.find(o => o.t === 'monx');
+      if (fo) { const [fx, fz] = P(fo.x, fo.y); v.FOH控台 = [[fx + 0.4, 2.1, fz + 1.5], [fx, 0.85, fz - 0.1]]; }
+      if (mo) { const [mx, mz] = P(mo.x, mo.y); v.CL5監聽台 = [[mx + 1.6, SH + 1.8, mz + 0.6], [mx, SH + 0.85, mz]]; }
+      return v; })(), 從鼓手看:[[(560 - X1 / 2) * U, SH + 1.7, (640 - D / 2) * U - 0.6], [0, SH + 0.8, sd / 2]]};
   let fly = null; const go = (p, t) => { fly = {p0:cam3.position.clone(), t0:ctl.target.clone(), p1:new THREE.Vector3(...p), t1:new THREE.Vector3(...t), k:0}; };
   cam3.position.set(...VIEWS.觀眾席[0]); ctl.target.set(...VIEWS.觀眾席[1]); ctl.update();
   const vb = document.createElement('div'); vb.className = 'v3views';
@@ -3020,7 +3098,8 @@ async function open3D() {
     const d = cam3.position.clone().sub(ctl.target).normalize().multiplyScalar(4); go(hit.point.clone().add(d).toArray(), hit.point.toArray()); });
   const fitR = () => { const w = box.clientWidth, h = box.clientHeight; r.setSize(w, h); cam3.aspect = w / h; cam3.updateProjectionMatrix(); };
   fitR(); const ro = new ResizeObserver(fitR); ro.observe(box);
-  let run = true; const loop = () => { if (!run) return; if (fly) { fly.k = Math.min(1, fly.k + 0.04); const e = 1 - Math.pow(1 - fly.k, 3); cam3.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k >= 1) fly = null; } ctl.update(); r.render(sc, cam3); requestAnimationFrame(loop); }; loop();
+  const LIM = {x:[-16, 16], y:[0, 6], z:[-6, 16]};   // 鏡頭不要跑到場地外面
+  let run = true; const loop = () => { if (!run) return; ['x', 'y', 'z'].forEach(a => { ctl.target[a] = clamp(ctl.target[a], ...LIM[a]); cam3.position[a] = clamp(cam3.position[a], LIM[a][0] - 6, LIM[a][1] + 18); }); if (fly) { fly.k = Math.min(1, fly.k + 0.025); const e = 1 - Math.pow(1 - fly.k, 3); cam3.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k >= 1) fly = null; } ctl.update(); r.render(sc, cam3); requestAnimationFrame(loop); }; loop();
   V3 = {stop() { run = false; ro.disconnect(); r.dispose(); }};
 }
 </script>
