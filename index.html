@@ -31,6 +31,14 @@ body.hh .hand{font-family:-apple-system,"PingFang TC",sans-serif}
 body.hh .item[data-id="hpFlow"],body.hh .item[data-t="sub"],body.hh .item[data-t="ff"],body.hh .item[data-t="main"]{display:none}
 #tiltBtn{position:absolute;top:12px;right:156px;z-index:4;font:600 13px -apple-system,"PingFang TC",sans-serif;padding:8px 14px;border:0;border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;cursor:pointer}#tiltBtn.on{background:var(--ink);color:#fff}
 #svg{transform-origin:50% 45%}
+#walls{position:absolute;inset:0;pointer-events:none;transform-style:preserve-3d;transform-origin:50% 45%;display:none}body.tilt #walls{display:block}
+#walls .w{position:absolute;box-shadow:inset 0 0 0 2px #0006}
+#walls .dr{background:repeating-linear-gradient(90deg,#121310 0 9px,#272822 9px 15px)}
+#walls .led{position:absolute;left:20%;right:20%;bottom:6%;height:62%;background-color:#4E504A;border:3px solid #1d1e1a}
+#v3d{position:absolute;inset:0;z-index:20;background:#0b0b0a}#v3d canvas{display:block;width:100%;height:100%;touch-action:none}
+.v3bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:2;font:500 13px -apple-system,"PingFang TC",sans-serif;color:#ddd;pointer-events:none}
+.v3bar button{pointer-events:auto;font:600 13px -apple-system,"PingFang TC",sans-serif;padding:8px 14px;border:0;border-radius:10px;background:#fff;color:#1d1d1b;cursor:pointer}
+.v3load{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font:500 15px -apple-system,"PingFang TC",sans-serif}
 #venueBtn{position:absolute;top:12px;right:12px;z-index:4;width:132px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;cursor:pointer}
 #venueBtn img{display:block;width:100%;height:66px;object-fit:cover}#venueBtn span{display:block;font:600 12px -apple-system,"PingFang TC",sans-serif;padding:4px 0;color:var(--ink)}
 #venueBox{position:fixed;inset:0;z-index:50;background:#000c;display:grid;place-items:center;cursor:zoom-out}#venueBox img{max-width:94vw;max-height:88vh;border-radius:8px}
@@ -238,6 +246,7 @@ body.editing #laySel,body.editing #ctx{display:none}
         <g id="laySel"></g><g id="layMeas"></g><g id="layNum" pointer-events="none"></g><g id="layPop" pointer-events="none"></g>
       </g>
     </svg>
+    <div id="walls"></div>
     <div id="stats"></div>
     <div id="gear" class="hidden"></div>
     <button id="tiltBtn" hidden>立體看</button>
@@ -1593,16 +1602,24 @@ function renderAll() {
 const cam = {s:1, tx:0, ty:0};
 let camTouched = false;
 let TILT = false; const TILT_T = () => TILT ? 'perspective(1700px) rotateX(38deg) ' : '';   // 立體看：像從觀眾席斜上方看舞台
+function drawWalls() {   // 立體看：後牆（黑幕＋LED 牆）和兩側黑幕真的立起來
+  const k = cam.s, X = x => cam.tx + x * k, Y = y => cam.ty + y * k, H = 650 * k, Hs = 480 * k, D = STAGE.d, cell = 50 * k;
+  const led = `<div class="led" style="background-image:linear-gradient(#8C8E86 2px,transparent 2px),linear-gradient(90deg,#8C8E86 2px,transparent 2px);background-size:${cell}px ${cell * 0.85}px"></div>`;
+  $('#walls').innerHTML =
+    `<div class="w dr" style="left:${X(-40)}px;top:${Y(0) - H}px;width:${(WING.x1 + 80) * k}px;height:${H}px;transform-origin:50% 100%;transform:rotateX(-90deg)">${led}</div>` +
+    `<div class="w dr" style="left:${X(0) - Hs}px;top:${Y(0)}px;width:${Hs}px;height:${D * 0.9 * k}px;transform-origin:100% 50%;transform:rotateY(90deg)"></div>` +
+    `<div class="w dr" style="left:${X(WING.x1)}px;top:${Y(0)}px;width:${Hs}px;height:${D * 0.9 * k}px;transform-origin:0 50%;transform:rotateY(-90deg)"></div>`;
+}
 let camRaf = 0, camDone = null, camC = null;   // 移動畫面：只搬整張圖（顯示卡做），停下來才真的重畫
 function applyCam() {
   if (camC && camC.s === cam.s) {
-    svg.style.transform = TILT_T() + `translate3d(${(cam.tx - camC.tx).toFixed(1)}px,${(cam.ty - camC.ty).toFixed(1)}px,0)`;
+    $('#walls').style.transform = svg.style.transform = TILT_T() + `translate3d(${(cam.tx - camC.tx).toFixed(1)}px,${(cam.ty - camC.ty).toFixed(1)}px,0)`;
     clearTimeout(camDone); camDone = setTimeout(applyCamNow, 140); return;
   }
   if (!camRaf) camRaf = requestAnimationFrame(() => { camRaf = 0; applyCamNow(); });
 }
 function applyCamNow() {
-  clearTimeout(camDone); camC = {...cam}; svg.style.transform = TILT_T();
+  clearTimeout(camDone); camC = {...cam}; $('#walls').style.transform = svg.style.transform = TILT_T(); if (TILT) drawWalls();
   world.setAttribute('transform', `translate(${cam.tx.toFixed(2)},${cam.ty.toFixed(2)}) scale(${cam.s.toFixed(4)})`); renderSel(); if (ted) ted.place(); if (meas) drawMeas();
 }
 function fit() {
@@ -2668,7 +2685,7 @@ let popEl = null;
 function closePop() { if (popEl) { popEl.remove(); popEl = null; } }
 if (HH) {   // 宏匯：右上角的實景小圖，點了放大，再點或按 Esc 關掉
   const tb = $('#tiltBtn'); tb.hidden = false;
-  tb.addEventListener('click', () => { TILT = !TILT; tb.classList.toggle('on', TILT); tb.textContent = TILT ? '回平面圖' : '立體看'; applyCamNow(); toast(TILT ? '立體看只能看、拖畫面；要改東西請按「回平面圖」' : '回到平面圖'); });
+  tb.addEventListener('click', () => open3D());
   const vb = $('#venueBtn'); vb.hidden = false;
   vb.addEventListener('click', () => { const d = document.createElement('div'); d.id = 'venueBox'; d.innerHTML = '<img src="hh-venue.jpg" alt="宏匯舞台實景">';
     const close = () => { d.remove(); removeEventListener('keydown', esc, true); }, esc = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); close(); } };
@@ -2906,6 +2923,104 @@ if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動�
   const chars = [...new Set((S.fixtures.map(f => f.label).join('') + S.modes.map(m => m.items.map(o => (o.text || '') + (o.label || '')).join('')).join('') +
     '場地模擬調整固定物結束宏匯廣場舞台後方前緣觀眾席布幕合唱台隔音板爵士鼓主喇叭監聽接線盒先估請到實際位置小組餐會場地圖入口→圓桌小通道黑大長桌講台主唱鍵盤鼓音控打卡牆電力線設備清單手機插座HDMI轉拿到一樣就點下打勾小桌子×VKBDrum筆電喇叭音控台木箱鼓麥克風主機DI延長線CanonJack動力點下面的從一台設備畫到另收納區這個模式沒擺出來的公尺文字往走廊放雜物拿食物動線'))].join('');
   document.fonts.load('24px Iansui', chars).then(rerenderText).catch(() => {});
+}
+/* =========================================================
+   宏匯 3D：照實景建的立體舞台（Three.js），位置跟平面圖同步
+   ========================================================= */
+let V3 = null;
+async function open3D() {
+  const box = document.createElement('div'); box.id = 'v3d';
+  box.innerHTML = '<div class="v3bar"><span>3D 舞台・拖曳轉角度、雙指／滾輪縮放</span><button id="v3x">回平面圖</button></div><div class="v3load">正在載入 3D…</div>';
+  $('#stage').append(box);
+  const close = () => { if (V3) { V3.stop(); V3 = null; } box.remove(); removeEventListener('keydown', esc, true); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  addEventListener('keydown', esc, true); $('#v3x').onclick = close;
+  let THREE, OC;
+  try { THREE = await import('https://esm.sh/three@0.160.0'); OC = (await import('https://esm.sh/three@0.160.0/examples/jsm/controls/OrbitControls.js')).OrbitControls; }
+  catch (e) { box.querySelector('.v3load').textContent = '3D 載入失敗，請確認有網路'; return; }
+  if (!box.isConnected) return;
+  box.querySelector('.v3load').remove();
+  const W = ROOM.w, D = STAGE.d, X1 = WING.x1, U = 1 / 200, SH = 1.2;   // 平面圖 2 單位＝1 公分；舞台高 1.2 公尺
+  const P = (x, y) => [(x - X1 / 2) * U, (y - D / 2) * U];
+  const r = new THREE.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  box.append(r.domElement);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#0b0b0a'); sc.fog = new THREE.Fog('#0b0b0a', 30, 60);
+  const cam3 = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+  const ctl = new OC(cam3, r.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.47; ctl.minDistance = 4; ctl.maxDistance = 40;
+  const tex = (w, h, draw, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
+  const std = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color, roughness:.8, metalness:.05}, o));
+  const mesh = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; sc.add(m); return m; };
+  const bx = (w, h, d, mat, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y + h / 2, z);
+  // 材質
+  const drapeT = tex(256, 64, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#0d0d0c'); gr.addColorStop(.5, '#2b2b27'); gr.addColorStop(1, '#0d0d0c'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } });
+  const drape = (w, h) => { const t = drapeT.clone(); t.needsUpdate = true; t.repeat.set(w * 2.2, 1); return std('#fff', {map:t, roughness:1}); };
+  const floorT = tex(512, 512, (g, w, h) => { g.fillStyle = '#2c2d29'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .03})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.strokeStyle = '#1b1c19'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }, W * U / 3.6, D * U / 3.6);
+  const ledT = tex(512, 256, (g, w, h) => { g.fillStyle = '#3a3c38'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9a9c94'; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } });
+  const concT = tex(512, 512, (g, w, h) => { g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 70 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 18},.25)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, 6, 4);
+  // 場地
+  const sw = X1 * U, sd = D * U, [cx0, cz0] = P(0, 0);
+  bx(sw, SH, sd, std('#fff', {map:floorT, roughness:.55}), 0, 0, 0);   // 舞台台面
+  bx(sw + 0.02, SH - 0.05, 0.05, std('#111'), 0, 0, sd / 2);   // 台口立面
+  const aud = mesh(new THREE.PlaneGeometry(40, 30), std('#fff', {map:concT, roughness:.95}), 0, 0, sd / 2 + 15, false); aud.rotation.x = -Math.PI / 2;
+  const back = mesh(new THREE.PlaneGeometry(sw + 4, 9), drape(sw + 4), 0, SH + 4.5, -sd / 2 - 0.3, false);
+  const ledW = W * U * 0.6; mesh(new THREE.BoxGeometry(ledW, 3.6, 0.12), std('#fff', {map:ledT, roughness:.4, metalness:.3, emissive:'#222', emissiveMap:ledT, emissiveIntensity:.25}), (W * 0.5 - X1 / 2) * U, SH + 0.3 + 1.8, -sd / 2 - 0.15);
+  [0.15, 0.45, 0.75].forEach(f => [-1, 1].forEach(s => { const z = -sd / 2 + sd * f, x = s < 0 ? -sw / 2 + 0.2 : (W - X1 / 2) * U - 0.2;
+    const leg = mesh(new THREE.PlaneGeometry(2.4, 8), drape(2.4), x - s * 0.6, SH + 4, z, false); leg.rotation.y = s * Math.PI / 2.3; leg.material.side = THREE.DoubleSide; }));
+  [-1, 1].forEach(s => { const sd2 = mesh(new THREE.PlaneGeometry(sd + 2, 9), drape(sd), s * (sw / 2 + 0.6), SH + 4.5, 0, false); sd2.rotation.y = -s * Math.PI / 2; sd2.material.side = THREE.DoubleSide; });
+  const cab = std('#2a2b28', {roughness:.6}), grill = std('#111', {roughness:.9});
+  [-1, 1].forEach(s => { const x = s < 0 ? -sw / 2 - 1.6 : (W - X1 / 2) * U + 1.6;   // 兩側主喇叭
+    for (let i = 0; i < 4; i++) { const m = bx(1.1, 0.42, 0.7, cab, x, SH + 3.4 - i * 0.46, -0.5); m.rotation.y = -s * 0.25; } });
+  [-1, 1].forEach(s => { const x = s < 0 ? (260 + 95 - X1 / 2) * U : (W - 450 + 95 - X1 / 2) * U;   // 台口超低音堆
+    for (let i = 0; i < 4; i++) bx(1.0, 0.55, 0.75, i % 2 ? cab : std('#3a3b37'), x, i * 0.56, sd / 2 + 0.8); });
+  for (let x = -sw / 2 - 1; x < sw / 2 + 1; x += 1.7) { bx(1.55, 1.1, 0.08, std('#6c6e68', {metalness:.6, roughness:.4}), x + 0.8, 0, sd / 2 + 3.2); }   // 圍欄
+  // 燈光
+  sc.add(new THREE.HemisphereLight('#c9d4ff', '#1a1612', .55));
+  const key = new THREE.DirectionalLight('#fff3e0', 1.6); key.position.set(-6, 16, 14); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, {left:-14, right:14, top:12, bottom:-12, near:1, far:50}); key.shadow.bias = -0.0004; sc.add(key);
+  [-5, 0, 5].forEach(x => { const sp = new THREE.SpotLight('#ffe7c4', 60, 30, 0.5, 0.6, 1.6); sp.position.set(x, 11, 6); sp.target.position.set(x * 0.7, SH, -1); sc.add(sp, sp.target); });
+  // 字牌
+  const label = (txt, bg, fg, h = 0.36, badge) => { const fs = 64, c = document.createElement('canvas'), g = c.getContext('2d'); g.font = `700 ${fs}px -apple-system,"PingFang TC",sans-serif`;
+    const bw = badge ? fs * 1.1 : 0, w = Math.ceil(g.measureText(txt).width) + 48 + bw; c.width = w; c.height = fs + 32; g.font = `700 ${fs}px -apple-system,"PingFang TC",sans-serif`;
+    g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, w, c.height, 18); g.fill();
+    if (badge) { g.fillStyle = '#fff'; g.beginPath(); g.arc(24 + fs * 0.45, c.height / 2, fs * 0.45, 0, 7); g.fill(); g.fillStyle = bg; g.textAlign = 'center'; g.fillText(badge, 24 + fs * 0.45, c.height / 2 + fs * 0.35); }
+    g.fillStyle = fg; g.textAlign = 'left'; g.fillText(txt, 24 + bw, c.height / 2 + fs * 0.35);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({map:t, depthTest:false})); s.renderOrder = 9; s.scale.set(h * w / c.height, h, 1); sc.add(s); return s; };
+  // 設備（照平面圖的位置）
+  const NUMS = {hsb1:'1', hsb4:'2', hsb2:'3', hsb3:'4', hsb5:'5'};
+  const its = items(), on = o => o.y < D && o.y > 0 && o.x > 0 && o.x < X1, top = o => on(o) ? SH : 0;
+  its.forEach(o => { if (o.cable || o.t === 'path' || o.t === 'patch' || o.t === 'mixc' || o.t === 'text') return; const [x, z] = P(o.x, o.y), y = top(o), ow = (o.w || 100) * U, oh = (o.h || 60) * U;
+    if (o.t === 'sbox') { bx(0.62, 0.28, 0.42, std('#d9561a', {roughness:.45, metalness:.2, emissive:'#5a1d05', emissiveIntensity:.4}), x, y, z); label(o.label, '#C2410C', '#fff', 0.34, NUMS[o.id]).position.set(x, y + 0.95, z); }
+    else if (o.t === 'rack' || o.t === 'monx') { bx(ow * 0.9, o.t === 'monx' ? 0.9 : 1.3, oh * 0.9, std('#1d1e1c', {roughness:.5, metalness:.4}), x, y, z); label(o.label, '#22211F', '#fff', 0.26).position.set(x, y + (o.t === 'monx' ? 1.3 : 1.7), z); }
+    else if (o.t === 'kit') { const g = std('#7f1d1d', {roughness:.4}), sk = std('#f1ede3', {roughness:.7}), br = std('#c9a227', {metalness:.9, roughness:.25}), st = std('#888', {metalness:.8, roughness:.3});
+      const kick = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.45, 32), g, x, y + 0.3, z + 0.1); kick.rotation.x = Math.PI / 2;
+      [[-0.32, -0.1, 0.17, 0.55], [0.3, -0.15, 0.15, 0.7], [-0.15, -0.3, 0.12, 0.72], [0.15, -0.32, 0.13, 0.72], [0.45, 0.2, 0.2, 0.5]].forEach(([dx, dz, rr, hh]) => { mesh(new THREE.CylinderGeometry(rr, rr, 0.16, 28), g, x + dx, y + hh, z + dz); mesh(new THREE.CylinderGeometry(rr * 0.98, rr * 0.98, 0.01, 28), sk, x + dx, y + hh + 0.085, z + dz); });
+      [[-0.55, -0.35, 1.05], [0.6, -0.4, 1.15], [-0.6, 0.25, 0.85], [0.7, 0.3, 1.0]].forEach(([dx, dz, hh]) => { mesh(new THREE.CylinderGeometry(0.008, 0.008, hh, 6), st, x + dx, y + hh / 2, z + dz); const c = mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.012, 32), br, x + dx, y + hh, z + dz); c.rotation.z = 0.12; });
+      label('鼓組', '#B45309', '#fff', 0.3).position.set(x, y + 1.6, z); }
+    else if (o.t === 'ins') { const f = insFam(o);
+      if (/^KB/i.test(o.label)) { mesh(new THREE.BoxGeometry(1.25, 0.1, 0.35), std('#111', {roughness:.4}), x, y + 0.9, z); mesh(new THREE.BoxGeometry(1.1, 0.012, 0.14), std('#eee'), x, y + 0.96, z + 0.06); [-0.4, 0.4].forEach(d => { const l = mesh(new THREE.BoxGeometry(0.03, 0.95, 0.03), std('#555', {metalness:.7}), x + d, y + 0.45, z); l.rotation.z = d > 0 ? 0.35 : -0.35; }); }
+      else { bx(0.6, 0.5, 0.3, std('#191919', {roughness:.6}), x, y, z - 0.25); mesh(new THREE.BoxGeometry(0.52, 0.32, 0.01), std('#3b3b38'), x, y + 0.27, z - 0.095);
+        const gt = mesh(new THREE.BoxGeometry(0.34, 0.06, 0.95), std(f.c, {roughness:.35}), x + 0.35, y + 0.55, z + 0.15); gt.rotation.set(-1.1, 0, 0.15); }
+      label(o.label, f.c, '#fff', 0.3).position.set(x, y + 1.45, z); }
+    else if (o.t === 'mic') { mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.5, 8), std('#777', {metalness:.8}), x, y + 0.75, z); mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 20), std('#333'), x, y + 0.01, z); mesh(new THREE.SphereGeometry(0.035, 12, 12), std('#222'), x, y + 1.52, z);
+      label(o.label, '#BE185D', '#fff', 0.26).position.set(x, y + 1.85, z); }
+    else if (o.t === 'side') { bx(0.55, 1.0, 0.5, cab, x, y, z); }
+    else if (o.t === 'mon') { const m = bx(0.6, 0.32, 0.45, cab, x, y, z); m.rotation.x = -0.35; }
+    else if (o.t === 'booth' && !on(o)) { bx(ow, 0.9, oh, std('#6b5a43'), x, y, z); label(o.label || 'FOH', '#22211F', '#fff', 0.3).position.set(x, y + 1.3, z); }
+  });
+  // 線材：沿著平面圖的路線，貼著台面走
+  its.filter(o => o.cable && o.pts && ['multi', 'net', 'amb'].includes(o.cable)).forEach(o => {
+    const pts = o.pts.map(([px, py]) => { const ax = o.x + px, ay = o.y + py, [x, z] = P(ax, ay), y = (ay < D && ay > 0 && ax > 0 && ax < X1 ? SH : 0) + 0.04; return new THREE.Vector3(x, y, z); });
+    for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], len = a.distanceTo(b); if (len < 0.01) continue;
+      const m = mesh(new THREE.CylinderGeometry(o.cable === 'multi' ? 0.035 : 0.018, o.cable === 'multi' ? 0.035 : 0.018, len, 10), std(CABLE[o.cable].c, {roughness:.5}), (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); } });
+  label('觀眾席', '#ffffffcc', '#222', 0.5).position.set(0, 1.2, sd / 2 + 6);
+  // 鏡頭：像從觀眾席斜上方看
+  cam3.position.set(0, 9.5, sd / 2 + 15); ctl.target.set(0, SH + 0.6, -0.8); ctl.update();
+  const fitR = () => { const w = box.clientWidth, h = box.clientHeight; r.setSize(w, h); cam3.aspect = w / h; cam3.updateProjectionMatrix(); };
+  fitR(); const ro = new ResizeObserver(fitR); ro.observe(box);
+  let run = true; const loop = () => { if (!run) return; ctl.update(); r.render(sc, cam3); requestAnimationFrame(loop); }; loop();
+  V3 = {stop() { run = false; ro.disconnect(); r.dispose(); }};
 }
 </script>
 </body>
