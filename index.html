@@ -288,6 +288,7 @@ const FOLD_H = 56;
 let XK = 1;   // 存圖片時表格放大的倍數
 const INSTR = ['Bass', 'EG1', 'EG2', 'AG', 'KB1', 'KB2'];   // 樂器：從下面工具列直接拉上台
 const foldable = o => (o.t === 'patch' || o.t === 'mixc') && !o.pin;
+const PHDR = o => o.t === 'patch' && o.id !== 'hpFlow' ? 28 : 0;   // 接線表的欄位名稱那一列（RPIO＝給 FOH 的孔位、MON＝監聽台 CL5 通道）
 let ALLOPEN = localStorage.getItem('hh-allopen') === '1';   // 表格全部打開（記在這台）
 const folded = o => foldable(o) && !EXPAND && !ALLOPEN && (openCard !== o.id || popAt);   // 別人分享的唯讀連結：只能看，不會存
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
@@ -699,7 +700,7 @@ function hhItems0() {   // 場館本來就有的（網路資料）＋廠商 Patc
   [340, 600, 850, 1110].forEach((x, i) => add('hmo' + i, 'mon', x, 920));
   // 接線表
   PATCH.forEach(p => it.push(mk('hp' + p.id, 'patch', p.x, p.y + (p.rows.length * 30 + 58) / 2 - 150, 0,
-    {w:470, h:p.rows.length * 30 + 66 + (p.foot ? 34 : 0), title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows, foot:p.foot})));
+    {w:470, h:p.rows.length * 30 + 66 + 28 + (p.foot ? 34 : 0), title:p.title || `${p.id} · Ch ${p.rows[0][1]}–${p.rows[p.rows.length - 1][1]}`, where:p.where, color:p.color, rows:p.rows, foot:p.foot})));
   it.push(monCard('hmix', -585, 1480));
   it.push(mk('hpFlow', 'patch', -485, -10, 0, {pin:1, w:600, h:5 * 30 + 66 + 34, title:'訊號怎麼走（給接線廠商）', where:'Multi 多芯線 16 軌 × 4', color:'#BFE3EA',
     foot:'※ 4 條 Multi 都收到 M1 機櫃（RIO），再 1 條網路線到 FOH 的 PM10', rows:[
@@ -886,13 +887,22 @@ if (HH && !S.bx8) {   // Box1 = RY4-1～8、Box2 = RY4-9～16（M. Talk 改到 B
       const i = b1.rows.findIndex(r => r[0] === 'RY4-9');
       if (i >= 0 && !b2.rows.some(r => r[0] === 'RY4-9')) b2.rows.unshift(b1.rows.splice(i, 1)[0]);
       b1.title = '16CH Box1 → RY4-1～8'; b2.title = '16CH Box2 → RY4-9～16';
-      [b1, b2].forEach(o => { const y0 = o.y - o.h / 2; o.h = o.rows.length * 30 + 66 + (o.foot ? 34 : 0); o.y = y0 + o.h / 2; });
+      [b1, b2].forEach(o => { const y0 = o.y - o.h / 2; o.h = o.rows.length * 30 + 66 + (o.foot ? 34 : 0); o.y = y0 + o.h / 2; });   // （下面 hd1 會再加上欄位名稱那列）
     }
     const s4 = g('hsb4'), s5 = g('hsb5');
     if (s4 && s4.sub === 'Ch 49–57') s4.sub = 'Ch 49–56';
     if (s5 && s5.sub === 'Ch 58–64') s5.sub = 'Ch 57–64';
   });
   S.bx8 = 1;
+}
+if (HH && !S.hd1) {   // 接線表加一列欄位名稱（RPIO／MON）：表變高一點，上緣不動；下面的表往下讓，才不會疊到
+  S.modes.forEach(m => {
+    m.items.forEach(o => { if (PHDR(o) && o.rows) { const y0 = o.y - o.h / 2; o.h = o.rows.length * 30 + 66 + PHDR(o) + (o.foot ? 34 : 0); o.y = y0 + o.h / 2; } });
+    const cs = m.items.filter(o => (o.t === 'patch' || o.t === 'mixc') && !o.pin);
+    if (localStorage.getItem('hh-allopen') === '1') [cs.filter(o => o.x < 0), cs.filter(o => o.x > ROOM.w)].forEach(col => { col.sort((a, b) => a.y - b.y); let bot = -Infinity;
+      col.forEach(o => { const t = o.y - o.h; if (t < bot + 48) o.y += bot + 48 - t; bot = o.y + o.h; }); });   // 網站上表格放大 2 倍顯示
+  });
+  S.hd1 = 1;
 }
 if (HH && !S.net2) {   // 網路線重拉：從 M1 右邊出來往下到 FOH，不穿過機櫃
   S.modes.forEach(m => {
@@ -1304,9 +1314,15 @@ function itemBody(o) {
     }
     case 'patch': if (folded(o)) return foldSVG(o); {   // 接線表：給廠商看哪個接線盒的第幾軌接什麼
       const F = `font-family="-apple-system,'PingFang TC',sans-serif"`, rh = 30, top = -h / 2, L = -w / 2;
-      const rows = (o.rows || []).map((r, i) => {
-        const y = top + 58 + i * rh + 21;
-        return (i % 2 ? `<rect x="${L}" y="${top + 58 + i * rh}" width="${w}" height="${rh}" fill="${cardC(o)}" fill-opacity=".28"/>` : '') +
+      const hd = PHDR(o), r0 = top + 58 + hd;
+      const head = hd ? `<text x="${L + 14}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F}>RPIO</text>` +
+        `<text x="${L + 118}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F} text-anchor="end">MON</text>` +
+        `<text x="${L + 134}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F}>名稱</text>` +
+        `<text x="${L + w - 14}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F} text-anchor="end">麥克風・設備</text>` +
+        `<path d="M${L + 10} ${r0 - 2}H${-L - 10}" stroke="${C.ink}" stroke-opacity=".25" stroke-width="1.2"/>` : '';
+      const rows = head + (o.rows || []).map((r, i) => {
+        const y = r0 + i * rh + 21;
+        return (i % 2 ? `<rect x="${L}" y="${r0 + i * rh}" width="${w}" height="${rh}" fill="${cardC(o)}" fill-opacity=".28"/>` : '') +
           `<text x="${L + 14}" y="${y}" font-size="17" fill="${C.ink2}" ${F}>${esc(r[0])}</text>` +
           `<text x="${L + 118}" y="${y}" font-size="19" font-weight="700" fill="${C.ink}" ${F} text-anchor="end">${esc(r[1])}</text>` +
           `<text x="${L + 134}" y="${y}" font-size="19" fill="${C.ink}" ${F}>${esc(r[2])}</text>` +
@@ -2552,9 +2568,9 @@ function leadHandles() {   // 平常只有線；點一下線＝選起來，中�
 let LEADS = {}, selLead = null;
 function leadRoute(bb, cb, c, n = 0) {   // 盒子 → 表：兩個轉角的直角線。表在左右邊：橫→直→橫，中間那段可以左右移；表在上下：直→橫→直，中間那段可以上下移
   const R = {x0:bb.x0 - 6, y0:bb.y0 - 6, x1:bb.x1 + 6, y1:bb.y1 + 6}, hy = Math.min(cb.y0 + 29 * CK(c), (cb.y0 + cb.y1) / 2);
-  const gR = cb.x0 - R.x1, gL = R.x0 - cb.x1, gB = cb.y0 - R.y1, gT = R.y0 - cb.y1, H = Math.max(gR, gL) >= Math.max(gB, gT);
+  const gR = cb.x0 - R.x1, gL = R.x0 - cb.x1, gB = cb.y0 - R.y1, gT = R.y0 - cb.y1, H = Math.max(gR, gL) > 0 || Math.max(gR, gL) >= Math.max(gB, gT);   // 表在舞台旁邊：一律先橫出去、沿著舞台和表之間的走道上下，再進表，不穿過別的表
   const m = c.leadMid && c.leadMid.m === (H ? 'x' : 'y') ? c.leadMid.v : null;
-  if (H) { const rt = gR >= gL, sx = rt ? R.x1 : R.x0, sy = (R.y0 + R.y1) / 2, ex = rt ? cb.x0 : cb.x1, gut = rt ? WING.x1 + 14 + n * 16 : -14 - n * 16;   // 預設：中間那段走舞台外緣的走道，不穿過台上的東西
+  if (H) { const rt = gR >= gL, sx = rt ? R.x1 : R.x0, sy = (R.y0 + R.y1) / 2, ex = rt ? cb.x0 : cb.x1, gut = rt ? WING.x1 + 10 + n * 8 : -10 - n * 8;   // 預設：中間那段走舞台外緣的走道，不穿過台上的東西
     const mx = m ?? (rt ? (gut > sx && gut < ex ? gut : (sx + ex) / 2) : (gut < sx && gut > ex ? gut : (sx + ex) / 2));
     return {m:'x', cb, pts:[[sx, sy], [mx, sy], [mx, hy], [ex, hy]], h:[mx, (sy + hy) / 2]}; }
   const dn = gB >= gT, sx = (R.x0 + R.x1) / 2, sy = dn ? R.y1 : R.y0, ex = clamp(sx, cb.x0 + 60, cb.x1 - 60), ey = dn ? cb.y0 : cb.y1, my = m ?? (sy + ey) / 2;
@@ -2848,11 +2864,34 @@ function printA4Old() {   // 舊的步驟版（目前只給非宏匯用）：一
   </div></body></html>`);
   w.document.close();
 }
+function printFit() {   // 印 A4：表格還是在舞台兩邊、順序照網站，但放大到剛好用掉紙上的空白（試不同大小、要不要排成兩欄，挑表格字最大的）
+  const its = items().filter(o => !isStored(o) && !o.cable && !(o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t)));
+  const cards = its.filter(o => o.t === 'patch' || o.t === 'mixc'), rest = its.filter(o => !cards.includes(o));
+  if (!cards.length || !rest.length) { stackCards(items(), true); return; }
+  const R = aabb(rest), PW = 841.89 - 44, PH = 595.28 - 44, G = 60;
+  const sides = [cards.filter(o => o.x < (R.x0 + R.x1) / 2), cards.filter(o => o.x >= (R.x0 + R.x1) / 2)].map(c => c.sort((a, b) => (a.y - a.h) - (b.y - b.h)));   // 照網站上由上到下的順序（網站上表格是 2 倍大，所以用上緣比）
+  const lay = (xk, H) => {   // 每邊由上往下排，超過 H 就往外再開一欄
+    const pos = new Map(); let x0 = R.x0, x1 = R.x1, y1 = R.y1; const t0 = Math.min(0, R.y0);
+    sides.forEach((col, si) => { let edge = si ? WING.x1 + G : -G, at = t0, cw = 0;
+      col.forEach(o => { const w = o.w * xk, h = o.h * xk;
+        if (at > t0 && at + h > t0 + H) { edge += si ? cw + G : -(cw + G); at = t0; cw = 0; }
+        pos.set(o, [si ? edge + w / 2 : edge - w / 2, at + h / 2]); at += h + 24 * xk; cw = Math.max(cw, w);
+        x0 = Math.min(x0, si ? x0 : edge - w); x1 = Math.max(x1, si ? edge + w : x1); y1 = Math.max(y1, at); }); });
+    const y0 = Math.min(R.y0, t0, -20) - 230, bw = x1 - x0 + 120, bh = y1 + 60 - y0, k = Math.min(PW / bw, PH / bh);
+    return {pos, k, xk, score:xk * k};
+  };
+  const tot = Math.max(...sides.map(c => c.reduce((t, o) => t + o.h + 24, 0)));
+  const base = lay(2, Infinity); let best = base;
+  for (let xk = 2; xk <= 4.5; xk += .1) for (const f of [.5, .6, .7, .8, .9, 1, 1.15, 1.3, 1.5]) {
+    const H = Math.max(R.y1 - Math.min(0, R.y0), tot * xk) * f, r = lay(xk, H);
+    if (r.k >= base.k * .7 && r.score > best.score) best = r;   // 舞台最多縮到原本的 7 成，不然舞台上的字會太小
+  }
+  XK = best.xk; best.pos.forEach(([x, y], o) => { o.x = Math.round(x); o.y = Math.round(y); });
+}
 async function exportPNG(pw = null) {   // pw：印 A4 時先開好的列印視窗
-  const keep = HH ? items().map(o => [o, o.y]) : [];
+  const keep = HH ? items().map(o => [o, o.y]) : [], keepX = HH ? items().map(o => [o, o.x]) : [];
   EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯：照網站上排的樣子匯出（表格大小、位置、虛線都一樣）
-  if (HH) { if (!ALLOPEN) stackCards(items(), true); LEAD = numMarkup(); }   // 網站上表格收起來的話，匯出時全部打開，重新排一下才不會疊在一起
-  const keepX = HH ? items().map(o => [o, o.x]) : [];
+  if (HH) { if (pw) printFit(); else if (!ALLOPEN) stackCards(items(), true); LEAD = numMarkup(); }   // 網站上表格收起來的話，匯出時全部打開，重新排一下才不會疊在一起；印 A4 另外排
   try { return await exportPNG0(pw); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
 }
 async function exportPNG0(pw = null) {
@@ -2959,7 +2998,7 @@ async function editLabel(o) {   // 設備：名稱、框裡的小字、底下的
   ['label', 'sub', 'note'].forEach(k => { if (!(k in v)) return; if (v[k] && !(k === 'label' && v[k] === BOXTXT[o.t])) o[k] = v[k]; else delete o[k]; });
   save(); renderAll();
 }
-const patchH = o => o.rows.length * 30 + 66 + (o.foot ? 34 : 0);
+const patchH = o => o.rows.length * 30 + 66 + PHDR(o) + (o.foot ? 34 : 0);
 const TBL = {
   patch:{h:'改接線表', cols:['接口', '軌', '名稱', '設備'], ph:['接口', '軌', '名稱', '設備'], len:[12, 6, 40, 40], g:'92px 52px 1fr 1fr 36px', gm:'74px 40px 1fr 1fr 30px', t:'例如：RY1 · Ch 1–16', w:'例如：舞台右・鼓側'},
   mixc:{h:'改監聽需求', cols:['Mix', '給誰', '設備', '想聽什麼'], ph:['Mix', '給誰', '設備', '例如：自己大聲、Click、KB'], len:[16, 30, 20, 80], g:'90px 1fr 84px 1.6fr 36px', gm:'64px 1fr 56px 1.4fr 30px', t:'例如：監聽需求 · CL5', w:'例如：IEM・Wedge・P16'},
