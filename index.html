@@ -2528,7 +2528,9 @@ function numSVG() {   // 宏匯網頁上：接線盒橘框＋號碼，對應的�
   setHTML(ln, ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
     const b = g(id), c = g(CARD_OF[id]); if (!b) return ''; n++;
     const bb = aabb([b]); let out = `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` + badge(bb.x0 - 6, bb.y0 - 6, n);
-    if (c) { const cb = aabb([c]); out += badge(c.x < b.x ? cb.x1 + 30 : cb.x0 - 30, cb.y0 + 30, n); }
+    if (c) { const cb = aabb([c]), left = c.x < b.x, bx = left ? cb.x1 + 30 : cb.x0 - 30, by = cb.y0 + 30, y0 = (bb.y0 + bb.y1) / 2;
+      const gx = left ? Math.min(-22 - n * 14, cb.x1 + 80) : Math.max(WING.x1 + 22 + n * 14, cb.x0 - 80);   // 虛線從盒子橫著出到舞台外的走道，再轉彎接到表的號碼
+      out = `<path d="M${left ? bb.x0 - 6 : bb.x1 + 6} ${y0}H${gx}V${by}H${left ? bx + 24 : bx - 24}" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="18 10" stroke-linejoin="round"/>` + out + badge(bx, by, n); }
     return out;
   }).join(''));
 }
