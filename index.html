@@ -2952,7 +2952,7 @@ if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動�
 let V3 = null;
 async function open3D() {
   const box = document.createElement('div'); box.id = 'v3d';
-  box.innerHTML = '<div class="v3bar"><span>拖曳＝轉角度・右鍵或兩指拖＝平移・滾輪或兩指捏＝縮放・點兩下＝飛過去看</span><button id="v3x">回平面圖</button></div><div class="v3load">正在載入 3D…</div>';
+  box.innerHTML = '<div class="v3bar"><span>拖曳＝轉角度・兩指滑＝移動・兩指捏＝縮放・點兩下＝飛過去看</span><button id="v3x">回平面圖</button></div><div class="v3load">正在載入 3D…</div>';
   $('#stage').append(box);
   const close = () => { if (V3) { V3.stop(); V3 = null; } box.remove(); removeEventListener('keydown', esc, true); };
   const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -3093,6 +3093,21 @@ async function open3D() {
   vb.onclick = e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.v) go(...VIEWS[b.dataset.v]); else { const on = !b.classList.contains('on'); b.classList.toggle('on', on); DR.forEach(m => m.visible = on); } };
   const ray = new THREE.Raycaster(), mv = new THREE.Vector2();   // 點兩下：飛到那個位置附近
+  const pickAt = (cx, cy) => { const rc = r.domElement.getBoundingClientRect(); mv.set((cx - rc.left) / rc.width * 2 - 1, -(cy - rc.top) / rc.height * 2 + 1); ray.setFromCamera(mv, cam3);
+    const hit = ray.intersectObjects(sc.children.filter(m => m.isMesh && m.visible), false)[0]; if (hit) return hit.point;
+    const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ctl.target.y), q = new THREE.Vector3(); return ray.ray.intersectPlane(pl, q) ? q : ctl.target.clone(); };
+  const zoom3 = (cx, cy, f) => {   // 跟 Mac 一樣：往手指／游標指的地方縮放
+    const p = pickAt(cx, cy), d = cam3.position.distanceTo(ctl.target), nd = clamp(d / f, 0.6, 60); f = d / nd; fly = null;
+    cam3.position.sub(p).divideScalar(f).add(p); ctl.target.sub(p).divideScalar(f).add(p); ctl.update(); };
+  const pan3 = (dx, dy) => {   // 兩指滑：整個畫面跟著手指移動（跟平面圖一樣）
+    const d = cam3.position.distanceTo(ctl.target), pp = 2 * d * Math.tan(cam3.fov * Math.PI / 360) / r.domElement.clientHeight;
+    const rt = new THREE.Vector3().setFromMatrixColumn(cam3.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(cam3.matrix, 1);
+    const mvv = rt.multiplyScalar(dx * pp).add(up.multiplyScalar(-dy * pp)); fly = null; cam3.position.add(mvv); ctl.target.add(mvv); ctl.update(); };
+  box.addEventListener('wheel', e => { if (!e.target.closest('canvas')) return; e.preventDefault(); e.stopPropagation();   // 先攔下來，不讓 3D 套件用它自己的滾輪邏輯
+    if (e.ctrlKey || e.metaKey) zoom3(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01)); else pan3(e.deltaX, e.deltaY); }, {capture:true, passive:false});
+  let gs = 1;   // Safari 觸控板捏合
+  box.addEventListener('gesturestart', e => { e.preventDefault(); e.stopPropagation(); gs = 1; }, true);
+  box.addEventListener('gesturechange', e => { e.preventDefault(); e.stopPropagation(); zoom3(e.clientX, e.clientY, e.scale / gs); gs = e.scale; }, true);
   r.domElement.addEventListener('dblclick', e => { const rc = r.domElement.getBoundingClientRect(); mv.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1); ray.setFromCamera(mv, cam3);
     const hit = ray.intersectObjects(sc.children.filter(m => m.isMesh && m.visible), false)[0]; if (!hit) return;
     const d = cam3.position.clone().sub(ctl.target).normalize().multiplyScalar(4); go(hit.point.clone().add(d).toArray(), hit.point.toArray()); });
