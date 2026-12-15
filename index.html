@@ -38,6 +38,9 @@ body.hh .item[data-id="hpFlow"],body.hh .item[data-t="sub"],body.hh .item[data-t
 #v3d{position:absolute;inset:0;z-index:20;background:#0b0b0a}#v3d canvas{display:block;width:100%;height:100%;touch-action:none}
 .v3bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:2;font:500 13px -apple-system,"PingFang TC",sans-serif;color:#ddd;pointer-events:none}
 .v3bar button{pointer-events:auto;font:600 13px -apple-system,"PingFang TC",sans-serif;padding:8px 14px;border:0;border-radius:10px;background:#fff;color:#1d1d1b;cursor:pointer}
+.v3views{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;z-index:2;max-width:calc(100% - 24px)}
+.v3views button{font:600 13px -apple-system,"PingFang TC",sans-serif;padding:8px 12px;border:1px solid #ffffff2e;border-radius:10px;background:#000a;color:#eee;cursor:pointer}
+.v3views button.on{background:#fff;color:#1d1d1b}
 .v3load{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font:500 15px -apple-system,"PingFang TC",sans-serif}
 #venueBtn{position:absolute;top:12px;right:12px;z-index:4;width:132px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;cursor:pointer}
 #venueBtn img{display:block;width:100%;height:66px;object-fit:cover}#venueBtn span{display:block;font:600 12px -apple-system,"PingFang TC",sans-serif;padding:4px 0;color:var(--ink)}
@@ -2932,7 +2935,7 @@ if (document.fonts) {   // SVG 裡的字不一定會自己觸發下載，主動�
 let V3 = null;
 async function open3D() {
   const box = document.createElement('div'); box.id = 'v3d';
-  box.innerHTML = '<div class="v3bar"><span>3D 舞台・拖曳轉角度、雙指／滾輪縮放</span><button id="v3x">回平面圖</button></div><div class="v3load">正在載入 3D…</div>';
+  box.innerHTML = '<div class="v3bar"><span>拖曳＝轉角度・右鍵或兩指拖＝平移・滾輪或兩指捏＝縮放・點兩下＝飛過去看</span><button id="v3x">回平面圖</button></div><div class="v3load">正在載入 3D…</div>';
   $('#stage').append(box);
   const close = () => { if (V3) { V3.stop(); V3 = null; } box.remove(); removeEventListener('keydown', esc, true); };
   const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -2945,11 +2948,12 @@ async function open3D() {
   const W = ROOM.w, D = STAGE.d, X1 = WING.x1, U = 1 / 200, SH = 1.2;   // 平面圖 2 單位＝1 公分；舞台高 1.2 公尺
   const P = (x, y) => [(x - X1 / 2) * U, (y - D / 2) * U];
   const r = new THREE.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.45;
   box.append(r.domElement);
-  const sc = new THREE.Scene(); sc.background = new THREE.Color('#0b0b0a'); sc.fog = new THREE.Fog('#0b0b0a', 30, 60);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#1a1b19'); sc.fog = new THREE.Fog('#1a1b19', 45, 90);
   const cam3 = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-  const ctl = new OC(cam3, r.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.47; ctl.minDistance = 4; ctl.maxDistance = 40;
+  const ctl = new OC(cam3, r.domElement); ctl.enableDamping = true; ctl.screenSpacePanning = true; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 0.8; ctl.maxDistance = 60; ctl.zoomSpeed = 1.2;
+  ctl.touches = {ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN};
   const tex = (w, h, draw, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t; };
   const std = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color, roughness:.8, metalness:.05}, o));
   const mesh = (geo, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; sc.add(m); return m; };
@@ -2957,19 +2961,20 @@ async function open3D() {
   // 材質
   const drapeT = tex(256, 64, (g, w, h) => { for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, '#0d0d0c'); gr.addColorStop(.5, '#2b2b27'); gr.addColorStop(1, '#0d0d0c'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); } });
   const drape = (w, h) => { const t = drapeT.clone(); t.needsUpdate = true; t.repeat.set(w * 2.2, 1); return std('#fff', {map:t, roughness:1}); };
-  const floorT = tex(512, 512, (g, w, h) => { g.fillStyle = '#2c2d29'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .03})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.strokeStyle = '#1b1c19'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }, W * U / 3.6, D * U / 3.6);
+  const floorT = tex(512, 512, (g, w, h) => { g.fillStyle = '#4a4b46'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .03})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.strokeStyle = '#1b1c19'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }, W * U / 3.6, D * U / 3.6);
   const ledT = tex(512, 256, (g, w, h) => { g.fillStyle = '#3a3c38'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9a9c94'; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y <= h; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } });
   const concT = tex(512, 512, (g, w, h) => { g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 70 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 18},.25)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }, 6, 4);
+  const rackT = tex(128, 256, (g, w, h) => { g.fillStyle = '#5b5e5a'; g.fillRect(0, 0, w, h); for (let y = 6; y < h; y += 18) { g.fillStyle = '#7d817b'; g.fillRect(8, y, w - 16, 12); g.fillStyle = '#9fd36b'; g.fillRect(w - 22, y + 4, 4, 4); } g.strokeStyle = '#c9ccc4'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); });
   // 場地
-  const sw = X1 * U, sd = D * U, [cx0, cz0] = P(0, 0);
+  const sw = X1 * U, sd = D * U, DR = [];
   bx(sw, SH, sd, std('#fff', {map:floorT, roughness:.55}), 0, 0, 0);   // 舞台台面
   bx(sw + 0.02, SH - 0.05, 0.05, std('#111'), 0, 0, sd / 2);   // 台口立面
   const aud = mesh(new THREE.PlaneGeometry(40, 30), std('#fff', {map:concT, roughness:.95}), 0, 0, sd / 2 + 15, false); aud.rotation.x = -Math.PI / 2;
   const back = mesh(new THREE.PlaneGeometry(sw + 4, 9), drape(sw + 4), 0, SH + 4.5, -sd / 2 - 0.3, false);
   const ledW = W * U * 0.6; mesh(new THREE.BoxGeometry(ledW, 3.6, 0.12), std('#fff', {map:ledT, roughness:.4, metalness:.3, emissive:'#222', emissiveMap:ledT, emissiveIntensity:.25}), (W * 0.5 - X1 / 2) * U, SH + 0.3 + 1.8, -sd / 2 - 0.15);
   [0.15, 0.45, 0.75].forEach(f => [-1, 1].forEach(s => { const z = -sd / 2 + sd * f, x = s < 0 ? -sw / 2 + 0.2 : (W - X1 / 2) * U - 0.2;
-    const leg = mesh(new THREE.PlaneGeometry(2.4, 8), drape(2.4), x - s * 0.6, SH + 4, z, false); leg.rotation.y = s * Math.PI / 2.3; leg.material.side = THREE.DoubleSide; }));
-  [-1, 1].forEach(s => { const sd2 = mesh(new THREE.PlaneGeometry(sd + 2, 9), drape(sd), s * (sw / 2 + 0.6), SH + 4.5, 0, false); sd2.rotation.y = -s * Math.PI / 2; sd2.material.side = THREE.DoubleSide; });
+    const leg = mesh(new THREE.PlaneGeometry(2.4, 8), drape(2.4), x - s * 0.6, SH + 4, z, false); DR.push(leg); leg.rotation.y = s * Math.PI / 2.3; leg.material.side = THREE.DoubleSide; }));
+  [-1, 1].forEach(s => { const sd2 = mesh(new THREE.PlaneGeometry(sd + 2, 9), drape(sd), s * (sw / 2 + 0.6), SH + 4.5, 0, false); DR.push(sd2); sd2.rotation.y = -s * Math.PI / 2; sd2.material.side = THREE.DoubleSide; });
   const cab = std('#2a2b28', {roughness:.6}), grill = std('#111', {roughness:.9});
   [-1, 1].forEach(s => { const x = s < 0 ? -sw / 2 - 1.6 : (W - X1 / 2) * U + 1.6;   // 兩側主喇叭
     for (let i = 0; i < 4; i++) { const m = bx(1.1, 0.42, 0.7, cab, x, SH + 3.4 - i * 0.46, -0.5); m.rotation.y = -s * 0.25; } });
@@ -2977,8 +2982,9 @@ async function open3D() {
     for (let i = 0; i < 4; i++) bx(1.0, 0.55, 0.75, i % 2 ? cab : std('#3a3b37'), x, i * 0.56, sd / 2 + 0.8); });
   for (let x = -sw / 2 - 1; x < sw / 2 + 1; x += 1.7) { bx(1.55, 1.1, 0.08, std('#6c6e68', {metalness:.6, roughness:.4}), x + 0.8, 0, sd / 2 + 3.2); }   // 圍欄
   // 燈光
-  sc.add(new THREE.HemisphereLight('#c9d4ff', '#1a1612', .55));
-  const key = new THREE.DirectionalLight('#fff3e0', 1.6); key.position.set(-6, 16, 14); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  sc.add(new THREE.HemisphereLight('#e4ebff', '#3a332b', 1.5), new THREE.AmbientLight('#ffffff', .45));
+  const fill = new THREE.DirectionalLight('#dfe8ff', .9); fill.position.set(8, 10, -6); sc.add(fill);
+  const key = new THREE.DirectionalLight('#fff3e0', 2.2); key.position.set(-6, 16, 14); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, {left:-14, right:14, top:12, bottom:-12, near:1, far:50}); key.shadow.bias = -0.0004; sc.add(key);
   [-5, 0, 5].forEach(x => { const sp = new THREE.SpotLight('#ffe7c4', 60, 30, 0.5, 0.6, 1.6); sp.position.set(x, 11, 6); sp.target.position.set(x * 0.7, SH, -1); sc.add(sp, sp.target); });
   // 字牌
@@ -2993,7 +2999,7 @@ async function open3D() {
   const its = items(), on = o => o.y < D && o.y > 0 && o.x > 0 && o.x < X1, top = o => on(o) ? SH : 0;
   its.forEach(o => { if (o.cable || o.t === 'path' || o.t === 'patch' || o.t === 'mixc' || o.t === 'text') return; const [x, z] = P(o.x, o.y), y = top(o), ow = (o.w || 100) * U, oh = (o.h || 60) * U;
     if (o.t === 'sbox') { bx(0.62, 0.28, 0.42, std('#d9561a', {roughness:.45, metalness:.2, emissive:'#5a1d05', emissiveIntensity:.4}), x, y, z); label(o.label, '#C2410C', '#fff', 0.34, NUMS[o.id]).position.set(x, y + 0.95, z); }
-    else if (o.t === 'rack' || o.t === 'monx') { bx(ow * 0.9, o.t === 'monx' ? 0.9 : 1.3, oh * 0.9, std('#1d1e1c', {roughness:.5, metalness:.4}), x, y, z); label(o.label, '#22211F', '#fff', 0.26).position.set(x, y + (o.t === 'monx' ? 1.3 : 1.7), z); }
+    else if (o.t === 'rack' || o.t === 'monx') { bx(ow * 0.9, o.t === 'monx' ? 0.9 : 1.3, oh * 0.9, std('#fff', {map:rackT, roughness:.45, metalness:.35}), x, y, z); label(o.label, '#22211F', '#fff', 0.26).position.set(x, y + (o.t === 'monx' ? 1.3 : 1.7), z); }
     else if (o.t === 'kit') { const g = std('#7f1d1d', {roughness:.4}), sk = std('#f1ede3', {roughness:.7}), br = std('#c9a227', {metalness:.9, roughness:.25}), st = std('#888', {metalness:.8, roughness:.3});
       const kick = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.45, 32), g, x, y + 0.3, z + 0.1); kick.rotation.x = Math.PI / 2;
       [[-0.32, -0.1, 0.17, 0.55], [0.3, -0.15, 0.15, 0.7], [-0.15, -0.3, 0.12, 0.72], [0.15, -0.32, 0.13, 0.72], [0.45, 0.2, 0.2, 0.5]].forEach(([dx, dz, rr, hh]) => { mesh(new THREE.CylinderGeometry(rr, rr, 0.16, 28), g, x + dx, y + hh, z + dz); mesh(new THREE.CylinderGeometry(rr * 0.98, rr * 0.98, 0.01, 28), sk, x + dx, y + hh + 0.085, z + dz); });
@@ -3018,10 +3024,23 @@ async function open3D() {
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); } });
   label('觀眾席', '#ffffffcc', '#222', 0.5).position.set(0, 1.2, sd / 2 + 6);
   // 鏡頭：像從觀眾席斜上方看
-  cam3.position.set(0, 9.5, sd / 2 + 15); ctl.target.set(0, SH + 0.6, -0.8); ctl.update();
+  const [rkx, rkz] = P(...(() => { const r = its.find(o => o.t === 'rack'); return r ? [r.x, r.y] : [X1 - 200, D - 300]; })());
+  const VIEWS = {觀眾席:[[0, 9.5, sd / 2 + 15], [0, SH + 0.6, -0.8]], 正上方:[[0, 26, 0.01], [0, SH, 0]], 舞台左側:[[-sw / 2 - 9, 6, 2], [0, SH, 0]], 舞台右側:[[sw / 2 + 9, 6, 2], [0, SH, 0]],
+    機櫃旁:[[rkx - 2.5, SH + 2.6, rkz + 3.5], [rkx, SH + 0.6, rkz]], 從鼓手看:[[(560 - X1 / 2) * U, SH + 1.7, (640 - D / 2) * U - 0.6], [0, SH + 0.8, sd / 2]]};
+  let fly = null; const go = (p, t) => { fly = {p0:cam3.position.clone(), t0:ctl.target.clone(), p1:new THREE.Vector3(...p), t1:new THREE.Vector3(...t), k:0}; };
+  cam3.position.set(...VIEWS.觀眾席[0]); ctl.target.set(...VIEWS.觀眾席[1]); ctl.update();
+  const vb = document.createElement('div'); vb.className = 'v3views';
+  vb.innerHTML = Object.keys(VIEWS).map(k => `<button data-v="${k}">${k}</button>`).join('') + '<button data-d="1" class="on">黑幕</button>';
+  box.append(vb);
+  vb.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v) go(...VIEWS[b.dataset.v]); else { const on = !b.classList.contains('on'); b.classList.toggle('on', on); DR.forEach(m => m.visible = on); } };
+  const ray = new THREE.Raycaster(), mv = new THREE.Vector2();   // 點兩下：飛到那個位置附近
+  r.domElement.addEventListener('dblclick', e => { const rc = r.domElement.getBoundingClientRect(); mv.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1); ray.setFromCamera(mv, cam3);
+    const hit = ray.intersectObjects(sc.children.filter(m => m.isMesh && m.visible), false)[0]; if (!hit) return;
+    const d = cam3.position.clone().sub(ctl.target).normalize().multiplyScalar(4); go(hit.point.clone().add(d).toArray(), hit.point.toArray()); });
   const fitR = () => { const w = box.clientWidth, h = box.clientHeight; r.setSize(w, h); cam3.aspect = w / h; cam3.updateProjectionMatrix(); };
   fitR(); const ro = new ResizeObserver(fitR); ro.observe(box);
-  let run = true; const loop = () => { if (!run) return; ctl.update(); r.render(sc, cam3); requestAnimationFrame(loop); }; loop();
+  let run = true; const loop = () => { if (!run) return; if (fly) { fly.k = Math.min(1, fly.k + 0.04); const e = 1 - Math.pow(1 - fly.k, 3); cam3.position.lerpVectors(fly.p0, fly.p1, e); ctl.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k >= 1) fly = null; } ctl.update(); r.render(sc, cam3); requestAnimationFrame(loop); }; loop();
   V3 = {stop() { run = false; ro.disconnect(); r.dispose(); }};
 }
 </script>
