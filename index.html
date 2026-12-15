@@ -2586,24 +2586,51 @@ function printA4() {
   }
   return printA4Old();
 }
-async function printBlob(blob) {   // 先在畫面上給你看 A4 預覽，按「列印」才印——Safari 只允許「你親手按的」列印，等圖做好才自動叫列印會被擋掉
-  const url = URL.createObjectURL(blob), el = document.createElement('div'), st = document.createElement('style');
+async function a4PDF(jpg, w, h) {   // 自己做一個 A4 橫向 PDF（只放這張圖），用「預覽程式」印——Safari 的網頁 App 印這頁會印出 0 頁（白紙）
+  const img = new Uint8Array(await jpg.arrayBuffer()), PW = 841.89, PH = 595.28, M = 22;
+  const k = Math.min((PW - 2 * M) / w, (PH - 2 * M) / h), dw = w * k, dh = h * k, x = (PW - dw) / 2, y = (PH - dh) / 2;
+  const cs = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+  const enc = t => new TextEncoder().encode(t), parts = [], offs = []; let len = 0;
+  const add = b => { if (typeof b === 'string') b = enc(b); parts.push(b); len += b.length; };
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => { add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); add(img); add('\nendstream'); });
+  obj(5, () => add(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  const xref = len;
+  add(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type:'application/pdf'});
+}
+async function printBlob(jpg, w, h, name) {   // 先給你看 A4 預覽，再選：Safari／Dock 網頁 App → 存成 PDF 用預覽程式印；Chrome → 直接列印
+  const url = URL.createObjectURL(jpg), el = document.createElement('div'), st = document.createElement('style');
+  const safari = /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS/.test(navigator.userAgent);
+  const mob = /iPhone|iPad|Android|Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? 'Mobile' : ''));
   el.id = 'printSheet';
-  el.innerHTML = `<div class="pbar"><span>A4 橫向預覽</span><button class="btn sec" data-x>關閉</button><button class="btn pri" data-p>列印</button></div><div class="ppg"><img src="${url}" alt=""></div>`;
+  el.innerHTML = `<div class="pbar"><span>A4 橫向預覽</span><button class="btn sec" data-x>關閉</button>` +
+    (safari ? `<button class="btn pri" data-pdf>${mob ? '分享 PDF 去列印' : '存成 PDF 去列印'}</button>` : `<button class="btn sec" data-pdf>存成 PDF</button><button class="btn pri" data-p>列印</button>`) +
+    `</div><div class="ppg"><img src="${url}" alt=""></div>` + (safari && !mob ? `<p class="phint">Safari 直接列印會印出白紙，所以改成存成 PDF：存好後在下載的檔案上點兩下，用「預覽程式」打開，按 ⌘P 列印。</p>` : '');
   st.textContent = `@page{size:A4 landscape;margin:8mm}
     #printSheet{position:fixed;inset:0;z-index:9999;background:rgba(30,29,26,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
     #printSheet .pbar{display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:8px 8px 8px 16px;font:500 15px -apple-system,'PingFang TC',sans-serif;color:#2a2925}
     #printSheet .pbar span{margin-right:8px}
-    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(92vw,(100vh - 140px)*1.414);display:flex;align-items:center;justify-content:center;padding:2.7%}
+    #printSheet .phint{margin:0;max-width:640px;background:#fff;border-radius:12px;padding:10px 14px;font:14px/1.5 -apple-system,'PingFang TC',sans-serif;color:#4a4842}
+    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(92vw,(100vh - ${safari && !mob ? 200 : 140}px)*1.414);display:flex;align-items:center;justify-content:center;padding:2.7%}
     #printSheet .ppg img{max-width:100%;max-height:100%;object-fit:contain}
     @media print{html,body{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important}body>*:not(#printSheet){display:none!important}
-      #printSheet{position:static!important;background:none!important;padding:0!important;display:block!important}#printSheet .pbar{display:none!important}
+      #printSheet{position:static!important;background:none!important;padding:0!important;display:block!important}#printSheet .pbar,#printSheet .phint{display:none!important}
       #printSheet .ppg{box-shadow:none!important;width:277mm!important;height:186mm!important;aspect-ratio:auto!important;padding:0!important;overflow:hidden}}`;
   document.head.append(st); document.body.append(el);
   const close = () => { el.remove(); st.remove(); URL.revokeObjectURL(url); };
   el.querySelector('[data-x]').onclick = close;
   el.addEventListener('click', e => { if (e.target === el) close(); });
-  el.querySelector('[data-p]').onclick = () => window.print();   // 直接在你按下去的那一刻印
+  const pb = el.querySelector('[data-p]'); if (pb) pb.onclick = () => window.print();   // 直接在你按下去的那一刻印
+  const pdf = await a4PDF(jpg, w, h), file = new File([pdf], name, {type:'application/pdf'});
+  el.querySelector('[data-pdf]').onclick = async () => {
+    if (mob && navigator.canShare && navigator.canShare({files:[file]})) { try { await navigator.share({files:[file], title:name}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    download(pdf, name); toast('PDF 已存到「下載項目」，用預覽程式打開按 ⌘P 列印');
+  };
 }
 function printA4Old() {   // 舊的步驟版（目前只給非宏匯用）：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
@@ -2716,7 +2743,7 @@ async function exportPNG0(pw = null) {
   const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
   await new Promise(r => setTimeout(r, 60)); g.drawImage(img, 0, 0, cv.width, cv.height);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  if (pw) { printBlob(blob); return; }   // 印 A4：印同一張圖片
+  if (pw) { const jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92)); printBlob(jpg, cv.width, cv.height, `場地-${m.name}-${stamp()}.pdf`); return; }   // 印 A4：同一張圖
   const name = `場地-${m.name}-${stamp()}.png`;
   const file = new File([blob], name, {type:'image/png'});
   if (navigator.canShare && navigator.canShare({files:[file]}) && /iPhone|iPad|Android|Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? 'Mobile' : ''))) {
