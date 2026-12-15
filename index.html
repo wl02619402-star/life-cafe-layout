@@ -1711,9 +1711,10 @@ svg.addEventListener('pointerdown', e => {
   if (drawMode) { draft = [w.map(Math.round)]; return; }
   if (measMode) { meas = {a:w, b:w, live:true}; drawMeas(); return; }
   if (VIEW || TILT) { drag = {type:'pan', sp, cam:{...cam}}; return; }   // 唯讀或立體看：只能拖畫面
-  const ldEl = e.target.closest('[data-lead]');
-  if (ldEl) { const c = items().find(o => o.id === ldEl.dataset.lead), L = LEADS[ldEl.dataset.lead]; if (c && L) { snap(); c.lead = L.bends.map(p => p.slice()); drag = {type:'lead', c, i:+ldEl.dataset.i}; } return; }
-  if (e.target.closest('[data-leadpath]')) return;   // 唯讀：只能拖畫面、縮放、量距離
+  const lhEl = e.target.closest('[data-leadh]'), lpEl = e.target.closest('[data-leadpath]');
+  if (lhEl) { const c = items().find(o => o.id === lhEl.dataset.leadh); if (c && LEADS[c.id]) { snap(); drag = {type:'lead', c, m:LEADS[c.id].m}; } return; }
+  if (lpEl) { selLead = lpEl.dataset.leadpath; sel.clear(); renderSel(); leadHandles(); if (!localStorage.getItem('lead-tip')) { localStorage.setItem('lead-tip', '1'); toast(`拖白色把手可以${LEADS[selLead]?.m === 'x' ? '左右' : '上下'}移動這條線；點兩下把手回到自動`); } return; }
+  if (selLead) { selLead = null; leadHandles(); }
   const hEl = e.target.closest('[data-h]');
   if (hEl && sel.size === 1) {
     const o = selObjs()[0];
@@ -1754,11 +1755,7 @@ svg.addEventListener('pointermove', e => {
     return;
   }
   const w = toW(sp);
-  if (drag && drag.type === 'lead') {   // 拖轉角：靠近前後點的水平／垂直線時自動對齊，比較好拉出直角
-    const L = LEADS[drag.c.id], k = drag.i + 1, nb = L ? [L.pts[k - 1], L.pts[k + 1]].filter(Boolean) : [], t = clamp(12 / cam.s, 10, 60), p = w.map(Math.round);
-    nb.forEach(q => { if (Math.abs(p[0] - q[0]) < t) p[0] = q[0]; if (Math.abs(p[1] - q[1]) < t) p[1] = q[1]; });
-    drag.c.lead[drag.i] = p; drag.moved = true; numSVG(); return;
-  }
+  if (drag && drag.type === 'lead') { drag.c.leadMid = {m:drag.m, v:Math.round(drag.m === 'x' ? w[0] : w[1])}; drag.moved = true; numSVG(); return; }
   if (meas && meas.live) { meas.b = magnet(w); drawMeas(); return; }
   if (draft) {
     const l = draft[draft.length - 1];
@@ -1959,16 +1956,11 @@ function endPtr(e) {
   finishDrag(d); renderSel();
 }
 svg.addEventListener('pointerup', endPtr);
-svg.addEventListener('dblclick', e => {   // 虛線：白點上點兩下＝刪掉這個轉角；虛線上點兩下＝在那裡加一個轉角
-  const at = document.elementsFromPoint(e.clientX, e.clientY), h = at.find(x => x.dataset && x.dataset.lead), pe = at.find(x => x.dataset && x.dataset.leadpath); if (!h && !pe) return;   // 拖畫面時指標被抓住，e.target 不準，改用座標找
+svg.addEventListener('dblclick', e => {   // 點兩下把手：這條線回到自動路線
+  const h = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest && x.closest('[data-leadh]')); if (!h) return;
   e.stopPropagation(); e.preventDefault();
-  const cid = (h || pe).dataset[h ? 'lead' : 'leadpath'], c = items().find(o => o.id === cid), L = LEADS[cid]; if (!c || !L) return;
-  snap(); c.lead = L.bends.map(p => p.slice());
-  if (h) c.lead.splice(+h.dataset.i, 1);
-  else { const w = toW(local(e)); let bi = 0, bd = Infinity;
-    for (let i = 0; i < L.pts.length - 1; i++) { const [a, b] = [L.pts[i], L.pts[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((w[0] - a[0]) * dx + (w[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(a[0] + dx * t - w[0], a[1] + dy * t - w[1]); if (d < bd) { bd = d; bi = i; } }
-    c.lead.splice(bi, 0, w.map(Math.round)); }
-  save(); numSVG();
+  const c = items().find(o => o.id === h.closest('[data-leadh]').dataset.leadh); if (!c || !c.leadMid) return;
+  snap(); delete c.leadMid; save(); numSVG(); toast('這條線回到自動路線了');
 });
 svg.addEventListener('pointercancel', endPtr);
 svg.addEventListener('wheel', e => {
@@ -2547,15 +2539,27 @@ function numSVG() {   // 宏匯網頁上：接線盒橘框＋號碼，對應的�
   setHTML($('#layNum'), HH && isAudio() ? numMarkup() : '');
   leadHandles();
 }
-function leadHandles() {   // 虛線可以改：每個轉角一個白點，拖它就能移動；在虛線上點兩下加轉角，在白點上點兩下刪掉
+function leadHandles() {   // 平常只有線；點一下線＝選起來，中間出現一個把手，拖它移動中間那段；點兩下把手＝回到自動
   const el = $('#layLead'); if (!el) return;
   if (!HH || VIEW || TILT || EXPAND || !isAudio()) { setHTML(el, ''); return; }
-  const rr = clamp(9 / cam.s, 12, 70), hw = clamp(14 / cam.s, 16, 90);
-  const E = Object.entries(LEADS);   // 先畫全部的線（點兩下加轉角用），再畫全部的白點，白點才不會被別條線蓋住
-  setHTML(el, E.map(([cid, L]) => `<path data-leadpath="${cid}" d="M${L.pts.map(p => p.join(' ')).join('L')}" fill="none" stroke="transparent" stroke-width="${hw}" style="cursor:copy"/>`).join('') +
-    E.map(([cid, L]) => L.bends.map((p, i) => `<circle data-lead="${cid}" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${rr}" fill="#fff" stroke="#F97316" stroke-width="${rr * 0.35}" style="cursor:move"/>`).join('')).join(''));
+  const hw = 26 / cam.s, k = 1 / cam.s, L = selLead && LEADS[selLead];
+  setHTML(el, Object.entries(LEADS).map(([cid, l]) => `<path data-leadpath="${cid}" d="M${l.pts.map(p => p.join(' ')).join('L')}" fill="none" stroke="transparent" stroke-width="${hw}" style="cursor:pointer"/>`).join('') +
+    (L ? `<path d="M${L.pts.map(p => p.join(' ')).join('L')}" fill="none" stroke="#F97316" stroke-opacity=".28" stroke-width="${16 * k}" stroke-linejoin="round" pointer-events="none"/>` +
+      `<g data-leadh="${selLead}" transform="translate(${L.h[0]},${L.h[1]}) scale(${k})" style="cursor:${L.m === 'x' ? 'ew-resize' : 'ns-resize'}">` +
+      `<circle r="16" fill="#fff" stroke="#F97316" stroke-width="4"/>` +
+      `<path d="${L.m === 'x' ? 'M-8 0H8M-4-4L-8 0L-4 4M4-4L8 0L4 4' : 'M0-8V8M-4-4L0-8L4-4M-4 4L0 8L4 4'}" fill="none" stroke="#C2410C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>` : ''));
 }
-let LEADS = {};
+let LEADS = {}, selLead = null;
+function leadRoute(bb, cb, c, n = 0) {   // 盒子 → 表：兩個轉角的直角線。表在左右邊：橫→直→橫，中間那段可以左右移；表在上下：直→橫→直，中間那段可以上下移
+  const R = {x0:bb.x0 - 6, y0:bb.y0 - 6, x1:bb.x1 + 6, y1:bb.y1 + 6}, hy = Math.min(cb.y0 + 29 * CK(c), (cb.y0 + cb.y1) / 2);
+  const gR = cb.x0 - R.x1, gL = R.x0 - cb.x1, gB = cb.y0 - R.y1, gT = R.y0 - cb.y1, H = Math.max(gR, gL) >= Math.max(gB, gT);
+  const m = c.leadMid && c.leadMid.m === (H ? 'x' : 'y') ? c.leadMid.v : null;
+  if (H) { const rt = gR >= gL, sx = rt ? R.x1 : R.x0, sy = (R.y0 + R.y1) / 2, ex = rt ? cb.x0 : cb.x1, gut = rt ? WING.x1 + 14 + n * 16 : -14 - n * 16;   // 預設：中間那段走舞台外緣的走道，不穿過台上的東西
+    const mx = m ?? (rt ? (gut > sx && gut < ex ? gut : (sx + ex) / 2) : (gut < sx && gut > ex ? gut : (sx + ex) / 2));
+    return {m:'x', cb, pts:[[sx, sy], [mx, sy], [mx, hy], [ex, hy]], h:[mx, (sy + hy) / 2]}; }
+  const dn = gB >= gT, sx = (R.x0 + R.x1) / 2, sy = dn ? R.y1 : R.y0, ex = clamp(sx, cb.x0 + 60, cb.x1 - 60), ey = dn ? cb.y0 : cb.y1, my = m ?? (sy + ey) / 2;
+  return {m:'y', cb, pts:[[sx, sy], [sx, my], [ex, my], [ex, ey]], h:[(sx + ex) / 2, my]};
+}
 function numMarkup() {
   LEADS = {};
   const its = items(), g = id => its.find(o => o.id === id && !isStored(o));
@@ -2564,15 +2568,10 @@ function numMarkup() {
   return ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
     const b = g(id), c = g(CARD_OF[id]); if (!b) return ''; n++;
     const bb = aabb([b]); let out = `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` + badge(bb.x0 - 6, bb.y0 - 6, n);
-    if (c) { const cb = aabb([c]), left = c.x < b.x, bx = left ? cb.x1 + 30 : cb.x0 - 30, by = cb.y0 + 30, y0 = (bb.y0 + bb.y1) / 2;
-      const gx = left ? Math.min(-22 - n * 14, cb.x1 + 80) : Math.max(WING.x1 + 22 + n * 14, cb.x0 - 80);   // 預設：從盒子橫著出到舞台外的走道，再轉彎接到表的號碼
-      const bends = c.lead || [[gx, y0], [gx, by]];   // c.lead＝自己拖過的轉角點
-      const r = {x0:bb.x0 - 6, y0:bb.y0 - 6, x1:bb.x1 + 6, y1:bb.y1 + 6}, f = bends[0] || [bx, by];
-      const st = f[0] < r.x0 || f[0] > r.x1 ? [f[0] < r.x0 ? r.x0 : r.x1, clamp(f[1], r.y0, r.y1)] : [clamp(f[0], r.x0, r.x1), f[1] < r.y0 ? r.y0 : r.y1];   // 起點：盒子朝第一個轉角的那一邊
-      const l = bends[bends.length - 1] || st, dl = Math.hypot(l[0] - bx, l[1] - by) || 1, en = [bx + (l[0] - bx) / dl * 24, by + (l[1] - by) / dl * 24];
-      const pts = [st, ...bends, en];
-      LEADS[c.id] = {pts, bends};
-      out = `<path d="M${pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="18 10" stroke-linejoin="round"/>` + out + badge(bx, by, n); }
+    if (c) { const L = leadRoute(bb, aabb([c]), c, n);   // 直角連接線（像 PowerPoint 的肘形接點）：自動找最順的路，跟著盒子和表移動
+      LEADS[c.id] = L;
+      out = `<path d="M${L.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="18 10" stroke-linejoin="round"/>` +
+        `<circle cx="${L.pts[3][0]}" cy="${L.pts[3][1]}" r="10" fill="#F97316"/>` + out + badge(L.cb.x0, L.cb.y0, n); }
     return out;
   }).join('');
 }
