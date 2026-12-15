@@ -2581,11 +2581,23 @@ function toggleAllOpen() {
   renderAll(); toast(ALLOPEN ? '表格全部打開了' : '表格收起來了，點標題可以單獨打開');
 }
 function printA4() {
-  if (HH) {   // 宏匯：照網站上的排法印（跟「存成圖片」同一張），先開好視窗，不然會被擋
-    const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了列印視窗，請允許跳出視窗'); return; }
-    w.document.write('<p style="font:16px -apple-system,sans-serif;padding:24px">正在準備列印…</p>'); exportPNG(w); return;
+  if (HH) {   // 宏匯：照網站上的排法印（跟「存成圖片」同一張圖片），直接在這一頁印，不開新視窗
+    exportPNG(true); return;
   }
   return printA4Old();
+}
+async function printBlob(blob) {   // 把圖片放進一張 A4 橫向，用這一頁直接印（不用跳出視窗，Safari 和 Chrome 都不會印出空白）
+  const url = URL.createObjectURL(blob), el = document.createElement('div'), st = document.createElement('style');
+  el.id = 'printSheet'; el.innerHTML = `<img src="${url}" alt="">`;
+  st.textContent = `#printSheet{display:none}@page{size:A4 landscape;margin:8mm}
+    @media print{html,body{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important}body>*:not(#printSheet){display:none!important}
+      #printSheet{display:flex!important;position:static!important;width:277mm;height:186mm;margin:0;align-items:center;justify-content:center;overflow:hidden}
+      #printSheet img{max-width:100%;max-height:100%;object-fit:contain}}`;
+  document.head.append(st); document.body.append(el);
+  try { await el.querySelector('img').decode(); } catch (e) {}
+  const done = () => { el.remove(); st.remove(); URL.revokeObjectURL(url); removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 50);
 }
 function printA4Old() {   // 舊的步驟版（目前只給非宏匯用）：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
@@ -2690,13 +2702,6 @@ async function exportPNG0(pw = null) {
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * K}" height="${B.h * K}">
     <style>${font}.hand{font-family:${HH ? "-apple-system,'PingFang TC',sans-serif" : 'Iansui,"Kaiti TC",cursive'}}</style>${svg.querySelector('defs').outerHTML}
     <rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="#F6F4EE"/>${body}</svg>`;
-  if (pw) {   // 印 A4：同一張圖（向量，印出來很清楚），縮放到一張 A4 橫向
-    const page = doc.replace(/ width="[\d.]+" height="[\d.]+">/, ' preserveAspectRatio="xMidYMid meet">');
-    pw.document.open(); pw.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 landscape;margin:8mm}html,body{margin:0;background:#fff}
-      .pg{width:281mm;height:194mm;display:flex;align-items:center;justify-content:center}.pg svg{width:100%;height:100%;display:block}
-      @media screen{body{background:#e7e5df}.pg{margin:16px auto;background:#fff;box-shadow:0 2px 14px #0002}}</style></head><body><div class="pg">${page}</div></body></html>`);
-    pw.document.close(); setTimeout(() => { try { pw.focus(); pw.print(); } catch (e) {} }, 500); return;
-  }
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
   try { await img.decode(); } catch (e) { toast('圖片做失敗了，再試一次'); return; }
@@ -2705,6 +2710,7 @@ async function exportPNG0(pw = null) {
   const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
   await new Promise(r => setTimeout(r, 60)); g.drawImage(img, 0, 0, cv.width, cv.height);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (pw) { printBlob(blob); return; }   // 印 A4：印同一張圖片
   const name = `場地-${m.name}-${stamp()}.png`;
   const file = new File([blob], name, {type:'image/png'});
   if (navigator.canShare && navigator.canShare({files:[file]}) && /iPhone|iPad|Android|Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? 'Mobile' : ''))) {
