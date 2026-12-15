@@ -2524,18 +2524,20 @@ async function copyView() {   // 把別人分享的模式加進自己這台的�
   location.href = location.pathname + (HH ? '?v=hh' : '');
 }
 function numSVG() {   // 宏匯網頁上：接線盒橘框＋號碼，對應的表旁邊也有同一個號碼
-  const ln = $('#layNum'); if (!HH || !isAudio()) { setHTML(ln, ''); return; }
+  setHTML($('#layNum'), HH && isAudio() ? numMarkup() : '');
+}
+function numMarkup() {
   const its = items(), g = id => its.find(o => o.id === id && !isStored(o));
   const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="24" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 10}" font-size="30" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
   let n = 0;
-  setHTML(ln, ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
+  return ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].map(id => {
     const b = g(id), c = g(CARD_OF[id]); if (!b) return ''; n++;
     const bb = aabb([b]); let out = `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` + badge(bb.x0 - 6, bb.y0 - 6, n);
     if (c) { const cb = aabb([c]), left = c.x < b.x, bx = left ? cb.x1 + 30 : cb.x0 - 30, by = cb.y0 + 30, y0 = (bb.y0 + bb.y1) / 2;
       const gx = left ? Math.min(-22 - n * 14, cb.x1 + 80) : Math.max(WING.x1 + 22 + n * 14, cb.x0 - 80);   // 虛線從盒子橫著出到舞台外的走道，再轉彎接到表的號碼
       out = `<path d="M${left ? bb.x0 - 6 : bb.x1 + 6} ${y0}H${gx}V${by}H${left ? bx + 24 : bx - 24}" fill="none" stroke="#F97316" stroke-width="6" stroke-dasharray="18 10" stroke-linejoin="round"/>` + out + badge(bx, by, n); }
     return out;
-  }).join(''));
+  }).join('');
 }
 function toggleAllOpen() {
   ALLOPEN = !ALLOPEN; localStorage.setItem('hh-allopen', ALLOPEN ? '1' : '0'); openCard = popAt = null;
@@ -2613,43 +2615,21 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
 }
 async function exportPNG() {
   const keep = HH ? items().map(o => [o, o.y]) : [];
-  EXPAND = true; LEAD = ''; XK = HH ? 2.6 : 1;   // 宏匯給廠商：表格放大 2.6 倍
-  if (HH) {   // 給廠商的圖：每個接線盒的表放在它同一高度的左右兩邊，用虛線連到台上的盒子，一看就知道在哪裡
-    const its = items(), side = {};
-    Object.entries(CARD_OF).forEach(([b, c]) => {
-      const bo = its.find(o => o.id === b), co = its.find(o => o.id === c); if (!bo || !co) return;
-      const left = bo.x < ROOM.w / 2; side[c] = [bo, left];
-      co.x = left ? -co.w * XK / 2 - 90 : WING.x1 + 90 + co.w * XK / 2; co.y = bo.y;
-    });
-    its.filter(o => o.t === 'patch' || o.t === 'mixc').forEach(o => { if (o.x > ROOM.w) o.x = WING.x1 + 90 + o.w * XK / 2; else if (o.x < 0) o.x = -o.w * XK / 2 - 90; });   // 兩邊的表各排成一欄，貼齊舞台外緣
-    stackCards(its, true);
-    const NUMS = ['hsb1', 'hsb4', 'hsb2', 'hsb3', 'hsb5'].filter(id => Object.values(side).some(([bo]) => bo.id === id));
-    const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="26" fill="#C2410C" stroke="#fff" stroke-width="4"/><text x="${x}" y="${y + 11}" font-size="32" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${n}</text>`;
-    LEAD = Object.entries(side).map(([c, [bo, left]]) => {   // 虛線從接線盒的框（上或下緣）出發，接到表的標題列；盒子和表都有同一個號碼
-      const co = its.find(o => o.id === c), bb = aabb([bo]), n = NUMS.indexOf(bo.id) + 1;
-      const x1 = left ? co.x + co.w * XK / 2 + 60 : co.x - co.w * XK / 2 - 60, y1 = co.y - co.h * XK / 2 + 28 * XK, y0 = (bb.y0 + bb.y1) / 2;
-      const gx = left ? -22 - n * 12 : WING.x1 + 22 + n * 12;   // 虛線從盒子朝表那一側橫著出去，到舞台外面的走道才轉彎，不會穿過別的設備
-      return `<path d="M${left ? bb.x0 - 6 : bb.x1 + 6} ${y0}H${gx}V${y1}H${x1}" fill="none" stroke="${C.ink2}" stroke-width="2.6" stroke-dasharray="10 7"/>` +
-        `<rect x="${bb.x0 - 6}" y="${bb.y0 - 6}" width="${bb.x1 - bb.x0 + 12}" height="${bb.y1 - bb.y0 + 12}" rx="8" fill="none" stroke="#C2410C" stroke-width="5"/>` +
-        badge(bb.x0 - 6, bb.y0 - 6, n) + badge(left ? co.x + co.w * XK / 2 + 34 : co.x - co.w * XK / 2 - 34, co.y - co.h * XK / 2 + 28 * XK, n);
-    }).join('');
-  }
+  EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯：照網站上排的樣子匯出（表格大小、位置、虛線都一樣）
+  if (HH) { if (!ALLOPEN) stackCards(items(), true); LEAD = numMarkup(); }   // 網站上表格收起來的話，匯出時全部打開，重新排一下才不會疊在一起
   const keepX = HH ? items().map(o => [o, o.x]) : [];
   try { return await exportPNG0(); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
 }
 async function exportPNG0() {
   toast('正在做圖片…');
-  const m = mode(), its = items().filter(o => !isStored(o));
+  const m = mode(), its = items().filter(o => !isStored(o) && !(HH && (o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t))));   // 宏匯：網站上藏起來的東西，匯出也不放
   const seats = its.filter(o => SEAT(o.t)).length;
   const title = `${m.name}`, sub = m.kind === 'audio' ? stamp() : `${seats} 個座位 · ${stamp()}`;
-  const A = m.kind === 'audio', E = A && its.length ? aabb(HH ? its.filter(o => !o.cable && !(o.y > STAGE.d + 300 && o.x > 0 && o.x < WING.x1)) : its) : null;   // 宏匯：只框舞台和表，觀眾席的 FOH 不放進來，圖才大
+  const A = m.kind === 'audio', E = A && its.length ? aabb(HH ? its.filter(o => !o.cable) : its) : null;   // 宏匯：只框舞台和表，觀眾席的 FOH 不放進來，圖才大
   if (HH && E) E.y0 = Math.min(E.y0, -20);   // 宏匯：標題和線種說明放在舞台上面，不要壓到舞台
   const top = A ? E.y0 - 190 : -NOOK.up;   // 標題放的高度
   const lx = A ? E.x1 + 80 : 0, nRows = A && !HH ? gearList(m).length : 0;   // 宏匯給廠商不放設備清單
-  let venue = '', vH = 0;   // 宏匯：最下面放實景圖
-  if (A && HH) { try { const bl = await (await fetch('hh-venue.jpg')).blob(); const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(bl); });
-    const vw = WING.x1, vy = aabb(its.filter(o => o.t !== 'patch' && o.t !== 'mixc')).y1 + 160; vH = Math.max(0, vy + vw * 628 / 1272 + 60 - E.y1);   // 放在 FOH 下面，兩欄表中間
-    venue = `<text x="0" y="${vy - 30}" font-size="44" font-weight="700" fill="${C.ink}" font-family="-apple-system,'PingFang TC',sans-serif">實景（從觀眾席看舞台）</text><image href="${url}" x="0" y="${vy}" width="${vw}" height="${vw * 628 / 1272}"/>`; } catch (e) {} }
+  const venue = '', vH = 0;
   const B = A ? {x:E.x0 - 60, y:top - 40, w:(HH ? E.x1 + 60 : lx + STORE.w + 40) - (E.x0 - 60), h:Math.max(E.y1 + 60 + vH, E.y0 + 150 + nRows * 64 + 40) - (top - 40)}
     : {x:-30, y:-NOOK.up - 40, w:ROOM.w + NOOK.len + 60, h:ROOM.h + NOOK.up + 130};
   const zt = A ? `translate(${ROOM.w * (1 - AZ)},0) scale(${AZ})` : '';
