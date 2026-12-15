@@ -2580,7 +2580,14 @@ function toggleAllOpen() {
   if (HH) { snap(); stackCards(items()); save(); }
   renderAll(); toast(ALLOPEN ? '表格全部打開了' : '表格收起來了，點標題可以單獨打開');
 }
-function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
+function printA4() {
+  if (HH) {   // 宏匯：照網站上的排法印（跟「存成圖片」同一張），先開好視窗，不然會被擋
+    const w = window.open('', '_blank'); if (!w) { toast('瀏覽器擋住了列印視窗，請允許跳出視窗'); return; }
+    w.document.write('<p style="font:16px -apple-system,sans-serif;padding:24px">正在準備列印…</p>'); exportPNG(w); return;
+  }
+  return printA4Old();
+}
+function printA4Old() {   // 舊的步驟版（目前只給非宏匯用）：一張 A4 橫印放全部——中間舞台圖（含樂器），左右是各接線盒的表，表頭的號碼對到圖上的號碼
   const m = mode(), its = items().filter(o => !isStored(o)), F = `font-family="-apple-system,'PingFang TC',sans-serif"`;
   const at = o => `<g transform="translate(${o.x},${o.y}) rotate(${o.r || 0})">`;
   const card = id => items().find(o => o.id === id), NUM = '①②③④⑤⑥⑦⑧';
@@ -2649,15 +2656,15 @@ function printA4() {   // 宏匯：一張 A4 橫印放全部——中間舞台�
   </div></body></html>`);
   w.document.close();
 }
-async function exportPNG() {
+async function exportPNG(pw = null) {   // pw：印 A4 時先開好的列印視窗
   const keep = HH ? items().map(o => [o, o.y]) : [];
   EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯：照網站上排的樣子匯出（表格大小、位置、虛線都一樣）
   if (HH) { if (!ALLOPEN) stackCards(items(), true); LEAD = numMarkup(); }   // 網站上表格收起來的話，匯出時全部打開，重新排一下才不會疊在一起
   const keepX = HH ? items().map(o => [o, o.x]) : [];
-  try { return await exportPNG0(); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
+  try { return await exportPNG0(pw); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
 }
-async function exportPNG0() {
-  toast('正在做圖片…');
+async function exportPNG0(pw = null) {
+  toast(pw ? '正在準備列印…' : '正在做圖片…');
   const m = mode(), its = items().filter(o => !isStored(o) && !(HH && (o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t))));   // 宏匯：網站上藏起來的東西，匯出也不放
   const seats = its.filter(o => SEAT(o.t)).length;
   const title = `${m.name}`, sub = m.kind === 'audio' ? stamp() : `${seats} 個座位 · ${stamp()}`;
@@ -2683,6 +2690,13 @@ async function exportPNG0() {
   const doc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${B.x} ${B.y} ${B.w} ${B.h}" width="${B.w * K}" height="${B.h * K}">
     <style>${font}.hand{font-family:${HH ? "-apple-system,'PingFang TC',sans-serif" : 'Iansui,"Kaiti TC",cursive'}}</style>${svg.querySelector('defs').outerHTML}
     <rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" fill="#F6F4EE"/>${body}</svg>`;
+  if (pw) {   // 印 A4：同一張圖（向量，印出來很清楚），縮放到一張 A4 橫向
+    const page = doc.replace(/ width="[\d.]+" height="[\d.]+">/, ' preserveAspectRatio="xMidYMid meet">');
+    pw.document.open(); pw.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4 landscape;margin:8mm}html,body{margin:0;background:#fff}
+      .pg{width:281mm;height:194mm;display:flex;align-items:center;justify-content:center}.pg svg{width:100%;height:100%;display:block}
+      @media screen{body{background:#e7e5df}.pg{margin:16px auto;background:#fff;box-shadow:0 2px 14px #0002}}</style></head><body><div class="pg">${page}</div></body></html>`);
+    pw.document.close(); setTimeout(() => { try { pw.focus(); pw.print(); } catch (e) {} }, 500); return;
+  }
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(doc);
   try { await img.decode(); } catch (e) { toast('圖片做失敗了，再試一次'); return; }
