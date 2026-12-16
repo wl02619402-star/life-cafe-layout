@@ -2866,34 +2866,20 @@ function printA4Old() {   // 舊的步驟版（目前只給非宏匯用）：一
   </div></body></html>`);
   w.document.close();
 }
-function printFit() {   // 印 A4：表格還是在舞台兩邊、順序照網站，但放大到剛好用掉紙上的空白（試不同大小、要不要排成兩欄，挑表格字最大的）
-  const its = items().filter(o => !isStored(o) && !o.cable && !(o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t)));
-  const cards = its.filter(o => o.t === 'patch' || o.t === 'mixc'), rest = its.filter(o => !cards.includes(o));
-  if (!cards.length || !rest.length) { stackCards(items(), true); return; }
-  const R = aabb(rest), PW = 841.89 - 44, PH = 595.28 - 44, G = 60;
-  const sides = [cards.filter(o => o.x < (R.x0 + R.x1) / 2), cards.filter(o => o.x >= (R.x0 + R.x1) / 2)].map(c => c.sort((a, b) => (a.y - a.h) - (b.y - b.h)));   // 照網站上由上到下的順序（網站上表格是 2 倍大，所以用上緣比）
-  const lay = (xk, H) => {   // 每邊由上往下排，超過 H 就往外再開一欄
-    const pos = new Map(); let x0 = R.x0, x1 = R.x1, y1 = R.y1; const t0 = Math.min(0, R.y0);
-    sides.forEach((col, si) => { let edge = si ? WING.x1 + G : -G, at = t0, cw = 0;
-      col.forEach(o => { const w = o.w * xk, h = o.h * xk;
-        if (at > t0 && at + h > t0 + H) { edge += si ? cw + G : -(cw + G); at = t0; cw = 0; }
-        pos.set(o, [si ? edge + w / 2 : edge - w / 2, at + h / 2]); at += h + 24 * xk; cw = Math.max(cw, w);
-        x0 = Math.min(x0, si ? x0 : edge - w); x1 = Math.max(x1, si ? edge + w : x1); y1 = Math.max(y1, at); }); });
-    const y0 = Math.min(R.y0, t0, -20) - 230, bw = x1 - x0 + 120, bh = y1 + 60 - y0, k = Math.min(PW / bw, PH / bh);
-    return {pos, k, xk, score:xk * k};
-  };
-  const tot = Math.max(...sides.map(c => c.reduce((t, o) => t + o.h + 24, 0)));
-  const base = lay(2, Infinity); let best = base;
-  for (let xk = 2; xk <= 4.5; xk += .1) for (const f of [.5, .6, .7, .8, .9, 1, 1.15, 1.3, 1.5]) {
-    const H = Math.max(R.y1 - Math.min(0, R.y0), tot * xk) * f, r = lay(xk, H);
-    if (r.k >= base.k * .7 && r.score > best.score) best = r;   // 舞台最多縮到原本的 7 成，不然舞台上的字會太小
-  }
-  XK = best.xk; best.pos.forEach(([x, y], o) => { o.x = Math.round(x); o.y = Math.round(y); });
+function keepLayout() {   // 宏匯匯出／印 A4：表格就放在你網站上排的位置（上緣、左右都不動），只有打開後會疊到下面那張時才把下面那張往下推
+  const cards = items().filter(o => (o.t === 'patch' || o.t === 'mixc') && !isStored(o) && o.id !== 'hpFlow');
+  const top = o => o.y - o.h / 2 * CK(o);   // 網站上收起來時看到的是表的上緣，打開也從這裡往下長
+  const done = [];
+  cards.map(o => [o, top(o)]).sort((a, b) => a[1] - b[1]).forEach(([o, t]) => {
+    const k = CK(o), x0 = o.x - o.w / 2 * k, x1 = o.x + o.w / 2 * k;
+    done.forEach(d => { if (x0 < d.x1 && d.x0 < x1 && d.t <= t + 1) t = Math.max(t, d.b + 24 * k); });
+    o.y = Math.round(t + o.h / 2 * k); done.push({x0, x1, t, b:t + o.h * k});
+  });
 }
 async function exportPNG(pw = null) {   // pw：印 A4 時先開好的列印視窗
   const keep = HH ? items().map(o => [o, o.y]) : [], keepX = HH ? items().map(o => [o, o.x]) : [];
   EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯：照網站上排的樣子匯出（表格大小、位置、虛線都一樣）
-  if (HH) { if (pw) printFit(); else if (!ALLOPEN) stackCards(items(), true); LEAD = numMarkup(); }   // 網站上表格收起來的話，匯出時全部打開，重新排一下才不會疊在一起；印 A4 另外排
+  if (HH) { keepLayout(); LEAD = numMarkup(); }   // 照你網站上排的位置；表格收起來的話打開，疊到才往下推
   try { return await exportPNG0(pw); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
 }
 async function exportPNG0(pw = null) {
