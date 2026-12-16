@@ -2768,16 +2768,18 @@ async function printBlob(jpg, w, h, name, makeVec, svgDoc = '') {   // 先給你
   el.id = 'printSheet';
   el.innerHTML = `<div class="pbar"><span>A4 橫向預覽</span><button class="btn sec" data-x>關閉</button>` +
     (safari ? `<button class="btn pri" data-pdf>${mob ? '分享 PDF 去列印' : '存成 PDF 去列印'}</button>` : `<button class="btn sec" data-pdf>存成 PDF</button><button class="btn pri" data-p>列印</button>`) +
-    `</div><div class="ppg"><img src="${url}" alt="">${svgDoc ? `<div class="pv">${svgDoc}</div>` : ''}</div>` + (safari && !mob ? `<p class="phint">Safari 直接列印會印出白紙，所以改成存成 PDF：存好後在下載的檔案上點兩下，用「預覽程式」打開，按 ⌘P 列印。</p>` : '');
+    `</div><div class="pwrap"><div class="ppg"><img src="${url}" alt="">${svgDoc ? `<div class="pv">${svgDoc}</div>` : ''}</div></div>` + (safari && !mob ? `<p class="phint">Safari 直接列印會印出白紙，所以改成存成 PDF：存好後在下載的檔案上點兩下，用「預覽程式」打開，按 ⌘P 列印。</p>` : '');
   st.textContent = `@page{size:A4 landscape;margin:8mm}
     #printSheet{position:fixed;inset:0;z-index:9999;background:rgba(30,29,26,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
     #printSheet .pbar{display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:8px 8px 8px 16px;font:500 15px -apple-system,'PingFang TC',sans-serif;color:#2a2925}
     #printSheet .pbar span{margin-right:8px}
     #printSheet .phint{margin:0;max-width:640px;background:#fff;border-radius:12px;padding:10px 14px;font:14px/1.5 -apple-system,'PingFang TC',sans-serif;color:#4a4842}
-    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(92vw,(100vh - ${safari && !mob ? 200 : 140}px)*1.414);display:flex;align-items:center;justify-content:center;padding:2.7%}
+    #printSheet .pbar,#printSheet .phint{flex:none}
+    #printSheet .pwrap{flex:1 1 0;min-height:0;width:100%;container-type:size;display:flex;align-items:center;justify-content:center}   /* 紙張只用按鈕和說明以外剩下的空間，視窗再矮也不會把按鈕擠出畫面 */
+    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(100cqw,100cqh*1.414);display:flex;align-items:center;justify-content:center;padding:2.7%}
     #printSheet .ppg img{max-width:100%;max-height:100%;object-fit:contain}#printSheet .pv{display:none}
     @media print{html,body{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important}body>*:not(#printSheet){display:none!important}
-      #printSheet{position:static!important;background:none!important;padding:0!important;display:block!important}#printSheet .pbar,#printSheet .phint{display:none!important}
+      #printSheet,#printSheet .pwrap{position:static!important;background:none!important;padding:0!important;display:block!important;container-type:normal!important;width:auto!important;height:auto!important}#printSheet .pbar,#printSheet .phint{display:none!important}
       #printSheet .ppg{box-shadow:none!important;width:277mm!important;height:186mm!important;aspect-ratio:auto!important;padding:0!important;overflow:hidden}
       #printSheet .ppg:has(.pv) img{display:none!important}#printSheet .pv{display:block!important;width:100%;height:100%}#printSheet .pv svg{width:100%;height:100%;display:block}}`;
   document.head.append(st); document.body.append(el);
