@@ -1316,7 +1316,7 @@ function itemBody(o) {
       const F = `font-family="-apple-system,'PingFang TC',sans-serif"`, rh = 30, top = -h / 2, L = -w / 2;
       const hd = PHDR(o), r0 = top + 58 + hd;
       const head = hd ? `<text x="${L + 14}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F}>RPIO</text>` +
-        `<text x="${L + 118}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F} text-anchor="end">MON</text>` +
+        `<text x="${L + 104}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F} text-anchor="middle">MON</text>` +
         `<text x="${L + 134}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F}>名稱</text>` +
         `<text x="${L + w - 14}" y="${top + 58 + 19}" font-size="14" font-weight="700" fill="${C.ink2}" ${F} text-anchor="end">麥克風・設備</text>` +
         `<path d="M${L + 10} ${r0 - 2}H${-L - 10}" stroke="${C.ink}" stroke-opacity=".25" stroke-width="1.2"/>` : '';
@@ -1324,7 +1324,7 @@ function itemBody(o) {
         const y = r0 + i * rh + 21;
         return (i % 2 ? `<rect x="${L}" y="${r0 + i * rh}" width="${w}" height="${rh}" fill="${cardC(o)}" fill-opacity=".28"/>` : '') +
           `<text x="${L + 14}" y="${y}" font-size="17" fill="${C.ink2}" ${F}>${esc(r[0])}</text>` +
-          `<text x="${L + 118}" y="${y}" font-size="19" font-weight="700" fill="${C.ink}" ${F} text-anchor="end">${esc(r[1])}</text>` +
+          `<text x="${L + 104}" y="${y}" font-size="19" font-weight="700" fill="${C.ink}" ${F} text-anchor="middle">${esc(r[1])}</text>` +
           `<text x="${L + 134}" y="${y}" font-size="19" fill="${C.ink}" ${F}>${esc(r[2])}</text>` +
           `<text x="${L + w - 14}" y="${y}" font-size="16" fill="${C.ink2}" ${F} text-anchor="end">${esc(r[3] || '')}</text>`;
       }).join('');
