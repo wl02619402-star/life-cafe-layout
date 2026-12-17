@@ -2876,10 +2876,27 @@ function keepLayout() {   // 宏匯匯出／印 A4：表格就放在你網站上
     o.y = Math.round(t + o.h / 2 * k); done.push({x0, x1, t, b:t + o.h * k});
   });
 }
+function printGrow() {   // 印 A4：版面照你排的，只把每張表「原地」放大用掉紙上的空白——舞台左右的表往外長、舞台上面的表往上長，靠舞台那一邊不動
+  const its = items().filter(o => !isStored(o) && !o.cable && !(o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t)));
+  const cards = its.filter(o => o.t === 'patch' || o.t === 'mixc'), rest = its.filter(o => !cards.includes(o));
+  if (!cards.length || !rest.length) return;
+  const R = aabb(rest), k0 = XK, home = new Map(cards.map(o => [o, [o.x, o.y]]));
+  const anc = new Map(cards.map(o => { const w = o.w * k0, h = o.h * k0;   // 記下每張表貼著舞台的那個點
+    return [o, o.x + w / 2 <= R.x0 + 1 ? ['L', o.x + w / 2, o.y - h / 2] : o.x - w / 2 >= R.x1 - 1 ? ['R', o.x - w / 2, o.y - h / 2]
+      : o.y < (R.y0 + R.y1) / 2 ? ['T', o.x, o.y + h / 2] : ['B', o.x, o.y - h / 2]]; }));
+  const place = xk => { XK = xk; cards.forEach(o => { const [s, ax, ay] = anc.get(o), w = o.w * xk, h = o.h * xk;
+      [o.x, o.y] = s === 'L' ? [ax - w / 2, ay + h / 2] : s === 'R' ? [ax + w / 2, ay + h / 2] : s === 'T' ? [ax, ay - h / 2] : [ax, ay + h / 2]; });
+    keepLayout();
+    const E = aabb(its), y0 = Math.min(E.y0, -20) - 230, bw = E.x1 - E.x0 + 120, bh = E.y1 + 60 - y0;
+    return Math.min((841.89 - 44) / bw, (595.28 - 44) / bh); };
+  const base = place(k0); let best = [k0 * base, k0];
+  for (let xk = k0 + .05; xk <= 5; xk += .05) { const k = place(xk); if (k >= base * .75 && xk * k > best[0]) best = [xk * k, xk]; }   // 舞台最多縮到 3/4
+  cards.forEach(o => [o.x, o.y] = home.get(o)); XK = k0; keepLayout(); place(best[1]);
+}
 async function exportPNG(pw = null) {   // pw：印 A4 時先開好的列印視窗
   const keep = HH ? items().map(o => [o, o.y]) : [], keepX = HH ? items().map(o => [o, o.x]) : [];
   EXPAND = true; LEAD = ''; XK = HH ? 2 : 1;   // 宏匯：照網站上排的樣子匯出（表格大小、位置、虛線都一樣）
-  if (HH) { keepLayout(); LEAD = numMarkup(); }   // 照你網站上排的位置；表格收起來的話打開，疊到才往下推
+  if (HH) { keepLayout(); if (pw) printGrow(); LEAD = numMarkup(); }   // 照你網站上排的位置；表格收起來的話打開，疊到才往下推
   try { return await exportPNG0(pw); } finally { keep.forEach(([o, y]) => o.y = y); keepX.forEach(([o, x]) => o.x = x); EXPAND = false; LEAD = ''; XK = 1; renderAll(); }
 }
 async function exportPNG0(pw = null) {
