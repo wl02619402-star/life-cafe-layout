@@ -2987,6 +2987,7 @@ if (HH) { document.title = '場地模擬 · 宏匯廣場'; $('#bVenue b').textCo
 $('#bVenue').addEventListener('click', e => menu(e.currentTarget, [
   {icon:'pin', label:'LIFE CAFÉ（小組餐會）' + (HH ? '' : '・現在'), fn:() => { if (HH) location.href = './'; }},
   {icon:'pin', label:'宏匯廣場（舞台線路）' + (HH ? '・現在' : ''), fn:() => { if (!HH) location.href = './?v=hh'; }},
+  {icon:'pin', label:'我家（客廳，可看 3D）', fn:() => { location.href = './home.html'; }},   // 獨立一頁（home.html），存檔也分開
 ]));
 function menu(anchor, opts, alignRight) {
   closePop();
