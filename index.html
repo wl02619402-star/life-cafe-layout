@@ -2524,9 +2524,11 @@ async function shareLink() {
   if (!window.CompressionStream) { toast('這個瀏覽器不能做分享連結，請更新 iPad'); return; }
   const data = await packStr(JSON.stringify({n:m.name, k:m.kind, f:S.fixtures, i:m.items, d:m.done || {}}));
   const url = location.origin + location.pathname + (HH ? '?v=hh' : '') + '#view=' + data, title = `場地模擬・${HH ? '宏匯廣場' : 'LIFE CAFÉ'}・${m.name}`;
-  if (navigator.share) { try { await navigator.share({title, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const mob = /iPhone|iPad|Android|Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? 'Mobile' : ''));
+  if (mob && navigator.share) { try { await navigator.share({title, text:url}); return; } catch (e) { if (e.name === 'AbortError') return; } }   // 用 text 傳：Safari 分享選單的 url 會把 # 後面的資料丟掉；電腦上直接複製
   try { await navigator.clipboard.writeText(url); toast('連結複製好了，貼給別人就能看'); }
-  catch (e) { await dialog(`<h3>分享連結</h3><p>全部選起來複製，貼給別人就能看（只能看不能改）。</p><input size="1" value="${esc(url)}" readonly><div class="row"><button class="btn sec" data-x>關閉</button><button class="btn pri" data-ok>好</button></div>`, () => true); }
+  catch (e) { await dialog(`<h3>分享連結</h3><p>按「複製」，貼給別人就能看（只能看不能改）。</p><input size="1" value="${esc(url)}" readonly><div class="row"><button class="btn sec" data-x>關閉</button><button class="btn pri" data-ok>複製</button></div>`,
+    s => { const inp = s.querySelector('input'); inp.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} navigator.clipboard?.writeText(url).then(() => toast('連結複製好了，貼給別人就能看'), () => { if (ok) toast('連結複製好了，貼給別人就能看'); }); return true; }); }   // 等壓縮完已經不算「按下去那一刻」，Safari 不讓直接複製，所以再按一次「複製」
 }
 let viewData = null;
 async function startView() {
