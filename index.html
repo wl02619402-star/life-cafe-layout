@@ -289,8 +289,9 @@ let XK = 1;   // 存圖片時表格放大的倍數
 const INSTR = ['Bass', 'EG1', 'EG2', 'AG', 'KB1', 'KB2'];   // 樂器：從下面工具列直接拉上台
 const foldable = o => (o.t === 'patch' || o.t === 'mixc') && !o.pin;
 const PHDR = o => o.t === 'patch' && o.id !== 'hpFlow' ? 28 : 0;   // 接線表的欄位名稱那一列（RPIO＝給 FOH 的孔位、MON＝監聽台 CL5 通道）
-let ALLOPEN = localStorage.getItem('hh-allopen') === '1';   // 表格全部打開（記在這台）
-const folded = o => foldable(o) && !EXPAND && !ALLOPEN && (openCard !== o.id || popAt);   // 別人分享的唯讀連結：只能看，不會存
+const OPENS = new Set((() => { try { return JSON.parse(localStorage.getItem('hh-opens') || '[]'); } catch (e) { return []; } })());   // 打開的表（可以同時開好幾張，記在這台）
+const saveOpens = () => localStorage.setItem('hh-opens', JSON.stringify([...OPENS]));
+const folded = o => foldable(o) && !EXPAND && !OPENS.has(o.id);   // 別人分享的唯讀連結：只能看，不會存
 const DX = 160;                                  // 第 8 版往左加寬 1.6 公尺（電視牆左邊還有一張圓桌）
 // 監聽需求表：每個監聽 Mix 給誰、用什麼、想聽什麼（照設備組總檔案的 Mon 表；名字不放進來，現場再填）
 const MON_ROWS = [
@@ -590,7 +591,7 @@ function stackCards(list, full) {
     const k = o => full && !EXPAND ? 1 : CK(o), L = col[0].x < 0;
     col.sort((a, b) => (a.y - a.h / 2 * k(a)) - (b.y - b.h / 2 * k(b)));
     let at = Math.min(0, ...col.map(o => o.y - o.h / 2 * k(o)));
-    col.forEach(o => { o.y = Math.round(at + o.h / 2 * k(o)); at += ((full || ALLOPEN || !foldable(o) ? o.h : FOLD_H) + 24) * k(o);
+    col.forEach(o => { o.y = Math.round(at + o.h / 2 * k(o)); at += ((full || OPENS.has(o.id) || !foldable(o) ? o.h : FOLD_H) + 24) * k(o);
       if (!full && HH) o.x = Math.round(L ? -o.w * k(o) / 2 - 60 : WING.x1 + 60 + o.w * k(o) / 2); });
   });
   return list;
@@ -880,6 +881,7 @@ if (HH && !S.lay2) {   // 照舞台圖重排：鼓和 RY1／Box1 在後左，RY2
   S.lay2 = 1;
 }
 if (HH && !S.ck1) { S.modes.forEach(m => { if (m.builtin) stackCards(m.items); }); S.ck1 = 1; }
+if (HH && localStorage.getItem('hh-opens') === null && localStorage.getItem('hh-allopen') === '1') { S.modes.forEach(m => m.items.filter(foldable).forEach(o => OPENS.add(o.id))); saveOpens(); }   // 舊的「全部打開」換成新的記法
 if (HH && !S.bx8) {   // Box1 = RY4-1～8、Box2 = RY4-9～16（M. Talk 改到 Box2）
   S.modes.forEach(m => {
     const g = id => m.items.find(o => o.id === id), b1 = g('hpBox1'), b2 = g('hpBox2');
@@ -1453,7 +1455,7 @@ function renderItems() {
   }
   for (const [id, n] of nodes) if (!seen.has(id)) { n.remove(); nodes.delete(id); }
   for (const o of items()) if (o.note) { const n = nodes.get(o.id); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 有黃色備註的排最上面，才不會被蓋住
-  if (openCard && !popAt) { const n = nodes.get(openCard); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 展開的表蓋在最上面
+  for (const id of OPENS) { const n = nodes.get(id); if (n && n.nextSibling) n.parentNode.appendChild(n); }   // 展開的表蓋在最上面
   numSVG();
   const lp = $('#layPop'), c = popAt && openCard && obj(openCard), b = popAt && obj(popAt);
   if (!c || !b) { setHTML(lp, ''); return; }
@@ -1688,9 +1690,9 @@ function selectable(id) { return roomEdit ? S.fixtures.some(f => f.id === id) : 
 function tapOpen(o, w) {   // 點表的標題列＝展開／收起（點下面可以拖）；點台上的接線盒或 Multi 線＝展開它那張表
   if (!o) return false;
   if (foldable(o)) {
-    if (ALLOPEN) return false;
     if (w && w[1] - (o.y - o.h / 2 * CK(o)) > FOLD_H * CK(o)) return false;   // 不是點在標題列：照常選取、拖曳
-    openCard = openCard === o.id && !popAt ? null : o.id; popAt = null; return true;
+    if (OPENS.has(o.id)) OPENS.delete(o.id); else { OPENS.add(o.id); snap(); pushOpen(); save(); }
+    saveOpens(); openCard = popAt = null; return true;
   }
   if (CARD_OF[o.id] && items().some(q => q.id === CARD_OF[o.id])) { const c = CARD_OF[o.id]; if (openCard === c && popAt === o.id) openCard = popAt = null; else { openCard = c; popAt = o.id; } return true; }
   if (o.cable && o.card && items().some(q => q.id === o.card)) { const box = o.b || o.to || Object.keys(CARD_OF).find(k => CARD_OF[k] === o.card); if (openCard === o.card && popAt === box) openCard = popAt = null; else { openCard = o.card; popAt = box; } return true; }
@@ -2457,7 +2459,7 @@ $('#bMore').addEventListener('click', e => {
     {icon:'front', label:roomEdit ? '結束調整固定物' : HH ? '調整固定物（布幕、文字…）' : '調整固定物（柱子、吧台、TV…）', fn:toggleRoom},
     {hr:1},
     {icon:'out', label:'存成圖片', fn:exportPNG},
-    {icon:'dup', label:ALLOPEN ? '表格收起來' : '表格全部打開', fn:toggleAllOpen},
+    ...(HH ? [{icon:'dup', label:'表格全部打開', fn:() => setAllOpen(true)}, {icon:'dup', label:'表格全部收起來', fn:() => setAllOpen(false)}] : []),
     ...(HH ? [{icon:'out', label:'印 A4 給廠商（舞台圖＋每張接線表）', fn:printA4}] : []),
     {icon:'share', label:'分享唯讀連結（只能看）', fn:shareLink},
     {icon:'store', label:'下載備份檔', fn:exportJSON},
@@ -2593,10 +2595,20 @@ function numMarkup() {
     return out;
   }).join('');
 }
-function toggleAllOpen() {
-  ALLOPEN = !ALLOPEN; localStorage.setItem('hh-allopen', ALLOPEN ? '1' : '0'); openCard = popAt = null;
-  if (HH) { snap(); stackCards(items()); save(); }
-  renderAll(); toast(ALLOPEN ? '表格全部打開了' : '表格收起來了，點標題可以單獨打開');
+function pushOpen() {   // 打開的表如果蓋到下面那張，只把下面那張往下推（其他位置都不動）
+  const cards = items().filter(o => foldable(o) && !isStored(o)), top = o => o.y - o.h / 2 * CK(o), hgt = o => (folded(o) ? FOLD_H : o.h) * CK(o);
+  const done = [];
+  cards.sort((a, b) => top(a) - top(b)).forEach(o => {
+    const k = CK(o), x0 = o.x - o.w / 2 * k, x1 = o.x + o.w / 2 * k; let t = top(o);
+    done.forEach(d => { if (x0 < d.x1 && d.x0 < x1 && d.t <= t + 1 && d.b + 24 * k > t) t = d.b + 24 * k; });
+    if (t !== top(o)) o.y = Math.round(t + o.h / 2 * k);
+    done.push({x0, x1, t, b:t + hgt(o)});
+  });
+}
+function setAllOpen(on) {   // 全部打開／全部收起來；之後還是可以點標題一張一張開關
+  const cards = items().filter(o => foldable(o) && !isStored(o));
+  if (on) { cards.forEach(o => OPENS.add(o.id)); snap(); pushOpen(); save(); } else OPENS.clear();
+  saveOpens(); openCard = popAt = null; renderAll(); toast(on ? '表格全部打開了，點標題可以單獨收起來' : '表格全部收起來了，點標題可以單獨打開');
 }
 function printA4() {
   if (HH) {   // 宏匯：照網站上的排法印（跟「存成圖片」同一張圖片），直接在這一頁印，不開新視窗
