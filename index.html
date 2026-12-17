@@ -1294,7 +1294,7 @@ function itemBody(o) {
         const k = Math.min(w / 240, h / 200), dr = (x, y, r) => `<circle cx="${x * k}" cy="${y * k}" r="${r * k}" fill="#7F1D1D" stroke="#F5F0E6" stroke-width="${4 * k}"/>`,
           cy = (x, y, r) => `<circle cx="${x * k}" cy="${y * k}" r="${r * k}" fill="#E8C35A" stroke="#9A7B22" stroke-width="${3 * k}"/><circle cx="${x * k}" cy="${y * k}" r="${5 * k}" fill="#9A7B22"/>`;
         return cy(-95, -55, 36) + cy(90, -60, 40) + cy(-100, 45, 30) + cy(105, 40, 34) + dr(0, 20, 52) + dr(-55, -40, 26) + dr(50, -45, 28) + dr(-60, 55, 24) + dr(70, 50, 30) +
-          `<text y="${95 * k}" font-size="${26 * k}" font-weight="700" fill="#FDE68A" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${esc(txt)}</text>`;
+          `<text y="${95 * k}" font-size="${26 * k}" font-weight="700" fill="#92400E" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">${esc(txt)}</text>`;
       }
       if (HH && (o.t === 'ins' || o.t === 'kit')) {   // 樂器：圓形，依種類上色，下面寫種類
         const f = insFam(o), r = Math.min(w, h) / 2 - 3, rx = w / 2 - 3, ry = h / 2 - 3, fs = clamp(Math.min(h * 0.26, w * 1.3 / n), 14, 44);
@@ -1372,39 +1372,39 @@ function fxSVG(f) {
   const R = `x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"`;
   switch (f.k) {
     case 'zone': return `<rect ${R} fill="#EFEBE3" stroke="${C.ink2}" stroke-width="2.4"/>${label(lab, fs, C.ink2)}`;
-    case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${HH ? '#9DB8E8' : C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, HH ? '#C8D7F2' : C.blue)}`;
+    case 'dash': return `<rect ${R} rx="12" fill="#fff" fill-opacity="0.001" stroke="${C.blue}" stroke-width="2.4" stroke-dasharray="11 8"/>${label(lab, fs, C.blue)}`;
     case 'dark': return `<rect ${R} rx="4" fill="#2B2A27" stroke="${C.ink}" stroke-width="2"/>${label(lab, fs, '#fff')}`;
     case 'pillar': return `<rect ${R} rx="5" fill="#E6E1D6" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
-    case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, HH && f.y < STAGE.d ? '#D6D3C9' : C.ink2, f.vert)}`; }
+    case 'label': { const b = bounds(f); return `<rect x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" fill="#fff" fill-opacity="0.001"/>${label(lab, f.fs || 24, C.ink2, f.vert)}`; }
     default: return `<rect ${R} rx="6" fill="#EFEBE3" stroke="${C.ink}" stroke-width="3"/>${label(lab, fs, C.ink)}`;
   }
 }
-function hhStage(pts) {   // 宏匯舞台照實景畫：深色舞台地板、後方 LED 牆格子、兩側黑幕、台口
+function hhStage(pts) {   // 宏匯舞台：白色地板（印出來省墨、表格的線看得清楚）、後方 LED 牆格子、兩側幕、台口
   const W = ROOM.w, D = STAGE.d, X1 = WING.x1, led = {x0:W * 0.2, x1:W * 0.8, y0:24, y1:150};
   let g = `<rect x="-200" y="${D}" width="${X1 + 400}" height="1600" fill="#E4DED2"/>` +   // 台下：水泥地
-    `<polygon points="${pts}" fill="#34352F"/>`;   // 舞台地板
-  for (let x = W / 4; x < X1; x += W / 4) g += `<path d="M${x} 0V${D}" stroke="#4A4B44" stroke-width="3"/>`;   // 地板接縫
-  g += `<path d="M0 ${D * 0.38}H${X1}M0 ${D * 0.7}H${X1}" stroke="#4A4B44" stroke-width="3"/>`;
-  g += `<rect x="${led.x0}" y="${led.y0}" width="${led.x1 - led.x0}" height="${led.y1 - led.y0}" fill="#5B5D57"/>`;   // 後方 LED 牆
-  for (let x = led.x0; x <= led.x1; x += 50) g += `<path d="M${x} ${led.y0}V${led.y1}" stroke="#8C8E86" stroke-width="2"/>`;
-  for (let y = led.y0; y <= led.y1; y += 42) g += `<path d="M${led.x0} ${y}H${led.x1}" stroke="#8C8E86" stroke-width="2"/>`;
-  g += `<text x="${W / 2}" y="${led.y1 + 40}" font-size="26" fill="#B9BAB2" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">後方 LED 牆</text>`;
-  const drape = (x, y, w, h, vert) => { let d = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#151613"/>`;   // 黑幕：一條一條的褶
-    for (let i = 0; i < (vert ? h : w); i += 16) d += vert ? `<path d="M${x} ${y + i}H${x + w}" stroke="#2A2B26" stroke-width="5"/>` : `<path d="M${x + i} ${y}V${y + h}" stroke="#2A2B26" stroke-width="5"/>`;
+    `<polygon points="${pts}" fill="#FFFFFF"/>`;   // 舞台地板：白底
+  for (let x = W / 4; x < X1; x += W / 4) g += `<path d="M${x} 0V${D}" stroke="#ECE9E1" stroke-width="3"/>`;   // 地板接縫
+  g += `<path d="M0 ${D * 0.38}H${X1}M0 ${D * 0.7}H${X1}" stroke="#ECE9E1" stroke-width="3"/>`;
+  g += `<rect x="${led.x0}" y="${led.y0}" width="${led.x1 - led.x0}" height="${led.y1 - led.y0}" fill="#F1EFE9"/>`;   // 後方 LED 牆
+  for (let x = led.x0; x <= led.x1; x += 50) g += `<path d="M${x} ${led.y0}V${led.y1}" stroke="#D6D2C8" stroke-width="2"/>`;
+  for (let y = led.y0; y <= led.y1; y += 42) g += `<path d="M${led.x0} ${y}H${led.x1}" stroke="#D6D2C8" stroke-width="2"/>`;
+  g += `<text x="${W / 2}" y="${led.y1 + 40}" font-size="26" fill="#8A877E" text-anchor="middle" font-family="-apple-system,'PingFang TC',sans-serif">後方 LED 牆</text>`;
+  const drape = (x, y, w, h, vert) => { let d = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#D3CFC5"/>`;   // 幕：一條一條的褶
+    for (let i = 0; i < (vert ? h : w); i += 16) d += vert ? `<path d="M${x} ${y + i}H${x + w}" stroke="#C2BDB1" stroke-width="5"/>` : `<path d="M${x + i} ${y}V${y + h}" stroke="#C2BDB1" stroke-width="5"/>`;
     return d; };
   g += drape(0, 0, W, 22, false);   // 後幕
   [0.18, 0.5, 0.82].forEach(f => g += drape(0, D * f - 40, 90, 80, true) + drape(W - 90, D * f - 40, 90, 80, true));   // 兩側一片片的側幕
   g += drape(-40, 0, 40, D, true) + drape(W, 0, 30, D, true);
-  const spk = (x, y, r) => `<g transform="translate(${x},${y}) rotate(${r})"><rect x="-70" y="-55" width="140" height="110" rx="6" fill="#3E403B" stroke="#77796F" stroke-width="4"/><rect x="-52" y="-38" width="104" height="76" rx="4" fill="#26271F" stroke="#5C5E55" stroke-width="3"/></g>`;
+  const spk = (x, y, r) => `<g transform="translate(${x},${y}) rotate(${r})"><rect x="-70" y="-55" width="140" height="110" rx="6" fill="#E4E0D7" stroke="#8A877E" stroke-width="4"/><rect x="-52" y="-38" width="104" height="76" rx="4" fill="#CFCAC0" stroke="#8A877E" stroke-width="3"/></g>`;
   g += spk(-130, D * 0.42, 15) + spk(W + 120, D * 0.42, -15);   // 兩側主喇叭
   const stack = (x, n) => { let t = ''; for (let i = 0; i < n; i++) t += `<rect x="${x}" y="${D + 30 + i * 62}" width="190" height="56" rx="4" fill="#4A4C46" stroke="#86887E" stroke-width="3"/>`; return t; };
   g += stack(260, 4) + stack(W - 450, 4);   // 台口兩堆超低音
   for (let x = -100; x < X1 + 100; x += 330) g += `<rect x="${x}" y="${D + 330}" width="300" height="46" rx="6" fill="#5F615A" stroke="#3A3B36" stroke-width="3"/>`;   // 觀眾區圍欄
   g += `<g transform="translate(${W / 2},${D - 230})"><circle r="34" fill="none" stroke="#9A9C93" stroke-width="5"/><path d="M0 -34V-90" stroke="#B5B7AE" stroke-width="7"/><rect x="-34" y="20" width="68" height="70" fill="#D8D6CE" stroke="#77796F" stroke-width="3"/></g>`;   // 中間的主唱麥架
-  [0.33, 0.5, 0.67].forEach(f => g += `<rect x="${W * f - 45}" y="${D - 120}" width="90" height="60" rx="5" fill="#141512" stroke="#55574F" stroke-width="3"/>`);   // 台口監聽
-  g += `<rect x="0" y="0" width="${X1}" height="14" fill="#1B1C19"/>`;
-  g += `<rect x="0" y="${D - 26}" width="${X1}" height="26" fill="#23241F"/>`;   // 台口
-  g += `<polyline points="${pts}" fill="none" stroke="#141512" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/><path d="M0 ${D}H${X1}" stroke="#141512" stroke-width="5"/>`;
+  [0.33, 0.5, 0.67].forEach(f => g += `<rect x="${W * f - 45}" y="${D - 120}" width="90" height="60" rx="5" fill="#CFCAC0" stroke="#8A877E" stroke-width="3"/>`);   // 台口監聽
+  g += `<rect x="0" y="0" width="${X1}" height="14" fill="#C2BDB1"/>`;
+  g += `<rect x="0" y="${D - 26}" width="${X1}" height="26" fill="#D3CFC5"/>`;   // 台口
+  g += `<polyline points="${pts}" fill="none" stroke="#3A3935" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/><path d="M0 ${D}H${X1}" stroke="#3A3935" stroke-width="5"/>`;
   return g;
 }
 function baseSVG(withStore) {
@@ -2887,6 +2887,9 @@ function printGrow() {   // 印 A4：版面照你排的，只把每張表「原�
   const place = xk => { XK = xk; cards.forEach(o => { const [s, ax, ay] = anc.get(o), w = o.w * xk, h = o.h * xk;
       [o.x, o.y] = s === 'L' ? [ax - w / 2, ay + h / 2] : s === 'R' ? [ax + w / 2, ay + h / 2] : s === 'T' ? [ax, ay - h / 2] : [ax, ay + h / 2]; });
     keepLayout();
+    const tp = o => o.y - o.h / 2 * CK(o), T0 = Math.min(aabb(rest).y0, ...cards.filter(o => 'TB'.includes(anc.get(o)[0])).map(tp));   // 左右兩欄的表整欄往上對齊到最上面（順序、左右都不變），下面空出來的地方才能放大
+    ['L', 'R'].forEach(s => { const col = cards.filter(o => anc.get(o)[0] === s); if (!col.length) return;
+      const d = Math.min(...col.map(tp)) - T0; if (d > 0) col.forEach(o => o.y -= d); });
     const E = aabb(its), y0 = Math.min(E.y0, -20) - 230, bw = E.x1 - E.x0 + 120, bh = E.y1 + 60 - y0;
     return Math.min((841.89 - 44) / bw, (595.28 - 44) / bh); };
   const base = place(k0); let best = [k0 * base, k0];
