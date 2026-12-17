@@ -728,8 +728,8 @@ function defaults() {
 /* =========================================================
    狀態、存檔、復原
    ========================================================= */
-let S;
-try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+let S, lastRaw = localStorage.getItem(KEY);   // lastRaw：這個視窗最後讀到／存進去的版本
+try { S = JSON.parse(lastRaw); } catch (e) {}
 if (!S || !S.modes || !S.modes.length) {
   S = defaults();
   if (!HH) try {
@@ -930,7 +930,14 @@ const undoS = [], redoS = [];
 const mode = () => S.modes.find(m => m.id === S.cur) || S.modes[0];
 const items = () => mode().items;
 const isAudio = () => mode().kind === 'audio';
-function save() { if (VIEW) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { if (VIEW) return; try {
+  if (localStorage.getItem(KEY) !== lastRaw) { staleReload(); return; }   // 別的視窗已經存了比較新的：不蓋掉它，改讀新的
+  const raw = JSON.stringify(S); localStorage.setItem(KEY, raw); lastRaw = raw; } catch (e) {} }
+/* 同時開好幾個視窗時：別的視窗改過，這個視窗一被點到（或收到通知）就重新讀最新的，舊畫面不會蓋掉新資料 */
+function staleReload() { if (VIEW || localStorage.getItem(KEY) === lastRaw) return; toast('別的視窗改過了，讀最新的'); setTimeout(() => location.reload(), 300); }
+window.addEventListener('storage', e => { if (e.key === KEY) staleReload(); });
+window.addEventListener('focus', staleReload);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) staleReload(); });
 function snap() { undoS.push(JSON.stringify(S)); if (undoS.length > 100) undoS.shift(); redoS.length = 0; syncUndo(); }
 function undo() { if (!undoS.length) return; redoS.push(JSON.stringify(S)); S = JSON.parse(undoS.pop()); after(); }
 function redo() { if (!redoS.length) return; undoS.push(JSON.stringify(S)); S = JSON.parse(redoS.pop()); after(); }
@@ -2637,7 +2644,7 @@ async function notoFonts(need) {   // need：{400:Set(字), 700:Set(字)} → �
 async function vecPDF(svgText) {
   const root = new DOMParser().parseFromString(svgText, 'image/svg+xml').documentElement;
   const [bx, by, bw, bh] = root.getAttribute('viewBox').split(/[\s,]+/).map(Number);
-  const PW = 841.89, PH = 595.28, M = 22, k = Math.min((PW - 2 * M) / bw, (PH - 2 * M) / bh);
+  const PW = 841.89, PH = 595.28, M = PM, k = Math.min((PW - 2 * M) / bw, (PH - 2 * M) / bh);
   const ox = (PW - bw * k) / 2, oy = (PH - bh * k) / 2;
   const isBold = el => { for (let e = el; e && e.getAttribute; e = e.parentNode) { const w = e.getAttribute('font-weight'); if (w) return w === 'bold' || +w >= 600; } return false; };
   const norm = t => t.replace(/\s+/g, ' ').trim();
@@ -2699,7 +2706,7 @@ async function vecPDF(svgText) {
     rx = Math.min(rx || ry || 0, w / 2); ry = Math.min(ry || rx || 0, h / 2); if (!rx || !ry) return `${f2(x)} ${f2(y)} ${f2(w)} ${f2(h)} re`;
     return pathOps(`M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`); };
   const gs = new Map(), gsName = (ca, CA) => { const key = f2(ca) + '/' + f2(CA); if (!gs.has(key)) gs.set(key, {n:'G' + gs.size, ca, CA}); return gs.get(key).n; };
-  const out = [`${f2(k)} 0 0 ${f2(-k)} ${f2(ox - bx * k)} ${f2(PH - oy + by * k)} cm`];
+  const f6 = n => (Math.round(n * 1e6) / 1e6).toString(), out = [`${f6(k)} 0 0 ${f6(-k)} ${f6(ox - bx * k)} ${f6(PH - oy + by * k)} cm`];   // 整張的縮放比例要精確（只留兩位小數會讓圖縮小約 5%，紙邊空白變多）
   const clips = {}; root.querySelectorAll('clipPath').forEach(c => clips[c.id] = c);
   const num0 = (e, a, d = 0) => { const v = parseFloat(e.getAttribute(a)); return isNaN(v) ? d : v; };
   const walk = (el, st) => {
@@ -2771,7 +2778,7 @@ async function pdfDoc(content, PW, PH, gs = new Map(), xobj = null) {   // 組�
   return new Blob(parts, {type:'application/pdf'});
 }
 async function a4PDF(jpg, w, h) {   // 備用：向量做不出來（例如沒網路抓不到字型）時，用圖片做 PDF
-  const img = new Uint8Array(await jpg.arrayBuffer()), PW = 841.89, PH = 595.28, M = 22;
+  const img = new Uint8Array(await jpg.arrayBuffer()), PW = 841.89, PH = 595.28, M = PM;
   const k = Math.min((PW - 2 * M) / w, (PH - 2 * M) / h), dw = w * k, dh = h * k;
   return pdfDoc(`q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${((PW - dw) / 2).toFixed(2)} ${((PH - dh) / 2).toFixed(2)} cm /Im0 Do Q`, PW, PH, new Map(), {w, h, data:img});
 }
@@ -2783,18 +2790,18 @@ async function printBlob(jpg, w, h, name, makeVec, svgDoc = '') {   // 先給你
   el.innerHTML = `<div class="pbar"><span>A4 橫向預覽</span><button class="btn sec" data-x>關閉</button>` +
     (safari ? `<button class="btn pri" data-pdf>${mob ? '分享 PDF 去列印' : '存成 PDF 去列印'}</button>` : `<button class="btn sec" data-pdf>存成 PDF</button><button class="btn pri" data-p>列印</button>`) +
     `</div><div class="pwrap"><div class="ppg"><img src="${url}" alt="">${svgDoc ? `<div class="pv">${svgDoc}</div>` : ''}</div></div>` + (safari && !mob ? `<p class="phint">Safari 直接列印會印出白紙，所以改成存成 PDF：存好後在下載的檔案上點兩下，用「預覽程式」打開，按 ⌘P 列印。</p>` : '');
-  st.textContent = `@page{size:A4 landscape;margin:8mm}
+  st.textContent = `@page{size:A4 landscape;margin:4mm}
     #printSheet{position:fixed;inset:0;z-index:9999;background:rgba(30,29,26,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
     #printSheet .pbar{display:flex;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:8px 8px 8px 16px;font:500 15px -apple-system,'PingFang TC',sans-serif;color:#2a2925}
     #printSheet .pbar span{margin-right:8px}
     #printSheet .phint{margin:0;max-width:640px;background:#fff;border-radius:12px;padding:10px 14px;font:14px/1.5 -apple-system,'PingFang TC',sans-serif;color:#4a4842}
     #printSheet .pbar,#printSheet .phint{flex:none}
     #printSheet .pwrap{flex:1 1 0;min-height:0;width:100%;container-type:size;display:flex;align-items:center;justify-content:center}   /* 紙張只用按鈕和說明以外剩下的空間，視窗再矮也不會把按鈕擠出畫面 */
-    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(100cqw,100cqh*1.414);display:flex;align-items:center;justify-content:center;padding:2.7%}
+    #printSheet .ppg{box-sizing:border-box;background:#fff;box-shadow:0 6px 30px #0004;aspect-ratio:297/210;width:min(100cqw,100cqh*1.414);display:flex;align-items:center;justify-content:center;padding:1.4%}
     #printSheet .ppg img{max-width:100%;max-height:100%;object-fit:contain}#printSheet .pv{display:none}
     @media print{html,body{background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important}body>*:not(#printSheet){display:none!important}
       #printSheet,#printSheet .pwrap{position:static!important;background:none!important;padding:0!important;display:block!important;container-type:normal!important;width:auto!important;height:auto!important}#printSheet .pbar,#printSheet .phint{display:none!important}
-      #printSheet .ppg{box-shadow:none!important;width:277mm!important;height:186mm!important;aspect-ratio:auto!important;padding:0!important;overflow:hidden}
+      #printSheet .ppg{box-shadow:none!important;width:289mm!important;height:201mm!important;aspect-ratio:auto!important;padding:0!important;overflow:hidden}
       #printSheet .ppg:has(.pv) img{display:none!important}#printSheet .pv{display:block!important;width:100%;height:100%}#printSheet .pv svg{width:100%;height:100%;display:block}}`;
   document.head.append(st); document.body.append(el);
   const close = () => { el.remove(); st.remove(); URL.revokeObjectURL(url); };
@@ -2890,6 +2897,7 @@ function keepLayout() {   // 宏匯匯出／印 A4：表格就放在你網站上
     o.y = Math.round(t + o.h / 2 * k); done.push({x0, x1, t, b:t + o.h * k});
   });
 }
+const PM = 12;   // 印 A4 紙張四邊留白（pt，約 4mm）
 function printGrow() {   // 印 A4：版面照你排的，只把每張表「原地」放大用掉紙上的空白——舞台左右的表往外長、舞台上面的表往上長，靠舞台那一邊不動
   const its = items().filter(o => !isStored(o) && !o.cable && !(o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t)));
   const cards = its.filter(o => o.t === 'patch' || o.t === 'mixc'), rest = its.filter(o => !cards.includes(o));
@@ -2904,10 +2912,12 @@ function printGrow() {   // 印 A4：版面照你排的，只把每張表「原�
     const tp = o => o.y - o.h / 2 * CK(o), T0 = Math.min(aabb(rest).y0, ...cards.filter(o => 'TB'.includes(anc.get(o)[0])).map(tp));   // 左右兩欄的表整欄往上對齊到最上面（順序、左右都不變），下面空出來的地方才能放大
     ['L', 'R'].forEach(s => { const col = cards.filter(o => anc.get(o)[0] === s); if (!col.length) return;
       const d = Math.min(...col.map(tp)) - T0; if (d > 0) col.forEach(o => o.y -= d); });
+    const bx = o => { const k = CK(o); return [o.x - o.w / 2 * k, o.y - o.h / 2 * k, o.x + o.w / 2 * k, o.y + o.h / 2 * k]; };
+    bad = cards.some((a, i) => cards.slice(i + 1).some(b => { const [a0, a1, a2, a3] = bx(a), [b0, b1, b2, b3] = bx(b); return a0 < b2 && b0 < a2 && a1 < b3 && b1 < a3; }));   // 放大後兩張表疊到 → 不能用這個大小
     const E = aabb(its), y0 = Math.min(E.y0, -20) - 230, bw = E.x1 - E.x0 + 120, bh = E.y1 + 60 - y0;
-    return Math.min((841.89 - 44) / bw, (595.28 - 44) / bh); };
-  const base = place(k0); let best = [k0 * base, k0];
-  for (let xk = k0 + .05; xk <= 5; xk += .05) { const k = place(xk); if (k >= base * .75 && xk * k > best[0]) best = [xk * k, xk]; }   // 舞台最多縮到 3/4
+    return Math.min((841.89 - 2 * PM) / bw, (595.28 - 2 * PM) / bh); };
+  let bad = false; const base = place(k0); let best = [k0 * base, k0];
+  for (let xk = k0 + .05; xk <= 9; xk += .05) { const k = place(xk); if (!bad && k >= base * .6 && xk * k > best[0]) best = [xk * k, xk]; }   // 表格盡量大：舞台最多縮到 6 成，表格之間不能疊到
   cards.forEach(o => [o.x, o.y] = home.get(o)); XK = k0; keepLayout(); place(best[1]);
 }
 async function exportPNG(pw = null) {   // pw：印 A4 時先開好的列印視窗
