@@ -924,6 +924,17 @@ if (HH && !S.rk3) {   // 由上到下：CL5、M1、M2（使用者說的）；Mul
   });
   S.rk3 = 1;
 }
+if (HH && !S.pm1) {   // PM10：桌子、筆電、接收器、小字說明拿掉，只留一個大大的「PM10」；底邊對齊原本那一區，列印時表格大小不變
+  S.modes.forEach(m => {
+    const g = ['hft', 'hb1', 'hlp', 'hrx', 'htx'].map(id => m.items.find(o => o.id === id)).filter(Boolean), b = g.find(o => o.id === 'hb1');
+    if (!b || b.t !== 'booth') return;
+    const y1 = aabb(g).y1, fs = 200, x = b.x;
+    m.items = m.items.filter(o => !g.includes(o) || o === b);
+    Object.keys(b).forEach(k => { if (k !== 'id') delete b[k]; });
+    Object.assign(b, {t:'text', x, y:y1 - fs * 1.35 / 2, r:0, text:'PM10', fs, b:1, ff:'sans'});
+  });
+  S.pm1 = 1;
+}
 let sel = new Set();
 let roomEdit = false, drawMode = false;
 const undoS = [], redoS = [];
@@ -2583,7 +2594,10 @@ function leadRoute(bb, cb, c, n = 0) {   // 盒子 → 表：兩個轉角的直�
   const m = c.leadMid && c.leadMid.m === (H ? 'x' : 'y') ? c.leadMid.v : null;
   if (H) { const rt = gR >= gL, sx = rt ? R.x1 : R.x0, sy = (R.y0 + R.y1) / 2, ex = rt ? cb.x0 : cb.x1, gut = rt ? WING.x1 + 10 + n * 8 : -10 - n * 8;   // 預設：中間那段走舞台外緣的走道，不穿過台上的東西
     const mx = m ?? (rt ? (gut > sx && gut < ex ? gut : (sx + ex) / 2) : (gut < sx && gut > ex ? gut : (sx + ex) / 2));
-    return {m:'x', cb, pts:[[sx, sy], [mx, sy], [mx, hy], [ex, hy]], h:[mx, (sy + hy) / 2]}; }
+    let ey = hy;   // 直的那段會穿過別張表的話，改從那張表的下面（或上面）進自己的表，線不壓到別張表的字
+    items().filter(o => o !== c && (o.t === 'patch' || o.t === 'mixc') && !isStored(o) && o.id !== 'hpFlow').map(o => aabb([o])).forEach(o => {
+      if (o.x0 < mx && mx < o.x1 && Math.min(sy, ey) < o.y1 && o.y0 < Math.max(sy, ey)) { const t = ey < sy ? o.y1 + 40 : o.y0 - 40; if (t > cb.y0 + 20 && t < cb.y1 - 20) ey = t; } });
+    return {m:'x', cb, pts:[[sx, sy], [mx, sy], [mx, ey], [ex, ey]], h:[mx, (sy + ey) / 2]}; }
   const dn = gB >= gT, sx = (R.x0 + R.x1) / 2, sy = dn ? R.y1 : R.y0, ex = clamp(sx, cb.x0 + 60, cb.x1 - 60), ey = dn ? cb.y0 : cb.y1, my = m ?? (sy + ey) / 2;
   return {m:'y', cb, pts:[[sx, sy], [sx, my], [ex, my], [ex, ey]], h:[(sx + ex) / 2, my]};
 }
@@ -2897,6 +2911,10 @@ function keepLayout() {   // 宏匯匯出／印 A4：表格就放在你網站上
     o.y = Math.round(t + o.h / 2 * k); done.push({x0, x1, t, b:t + o.h * k});
   });
 }
+function titleTop(E, its) {   // 宏匯印 A4：標題＋線種說明放左上角；那裡有東西才放到整張最上面
+  const y0 = Math.min(E.y0, -20), r = {x0:E.x0, y0, x1:E.x0 + 1000, y1:y0 + 200};
+  return its.some(o => { const b = aabb([o]); return b.x0 < r.x1 && r.x0 < b.x1 && b.y0 < r.y1 && r.y0 < b.y1; }) ? y0 - 190 : y0 + 30;
+}
 const PM = 12;   // 印 A4 紙張四邊留白（pt，約 4mm）
 function printGrow() {   // 印 A4：版面照你排的，只把每張表「原地」放大用掉紙上的空白——舞台左右的表往外長、舞台上面的表往上長，靠舞台那一邊不動
   const its = items().filter(o => !isStored(o) && !o.cable && !(o.id === 'hpFlow' || ['sub', 'ff', 'main'].includes(o.t)));
@@ -2909,12 +2927,12 @@ function printGrow() {   // 印 A4：版面照你排的，只把每張表「原�
   const place = xk => { XK = xk; cards.forEach(o => { const [s, ax, ay] = anc.get(o), w = o.w * xk, h = o.h * xk;
       [o.x, o.y] = s === 'L' ? [ax - w / 2, ay + h / 2] : s === 'R' ? [ax + w / 2, ay + h / 2] : s === 'T' ? [ax, ay - h / 2] : [ax, ay + h / 2]; });
     keepLayout();
-    const tp = o => o.y - o.h / 2 * CK(o), T0 = Math.min(aabb(rest).y0, ...cards.filter(o => 'TB'.includes(anc.get(o)[0])).map(tp));   // 左右兩欄的表整欄往上對齊到最上面（順序、左右都不變），下面空出來的地方才能放大
+    const tp = o => o.y - o.h / 2 * CK(o), T0 = 0;   // 左右兩欄：表的上緣跟舞台上緣的距離，照你網站上的比例跟著放大（網站上高出舞台多少，印出來也高出一樣的比例），排起來跟網站上一樣
     ['L', 'R'].forEach(s => { const col = cards.filter(o => anc.get(o)[0] === s); if (!col.length) return;
-      const d = Math.min(...col.map(tp)) - T0; if (d > 0) col.forEach(o => o.y -= d); });
+      const top0 = Math.min(...col.map(o => anc.get(o)[2])), d = Math.min(...col.map(tp)) - (T0 + (top0 - T0) * xk / k0); if (d > 0) col.forEach(o => o.y -= d); });
     const bx = o => { const k = CK(o); return [o.x - o.w / 2 * k, o.y - o.h / 2 * k, o.x + o.w / 2 * k, o.y + o.h / 2 * k]; };
     bad = cards.some((a, i) => cards.slice(i + 1).some(b => { const [a0, a1, a2, a3] = bx(a), [b0, b1, b2, b3] = bx(b); return a0 < b2 && b0 < a2 && a1 < b3 && b1 < a3; }));   // 放大後兩張表疊到 → 不能用這個大小
-    const E = aabb(its), y0 = Math.min(E.y0, -20) - 230, bw = E.x1 - E.x0 + 120, bh = E.y1 + 60 - y0;
+    const E = aabb(its), y0 = titleTop(E, its) - 40, bw = E.x1 - E.x0 + 120, bh = E.y1 + 60 - y0;
     return Math.min((841.89 - 2 * PM) / bw, (595.28 - 2 * PM) / bh); };
   let bad = false; const base = place(k0); let best = [k0 * base, k0];
   for (let xk = k0 + .05; xk <= 9; xk += .05) { const k = place(xk); if (!bad && k >= base * .6 && xk * k > best[0]) best = [xk * k, xk]; }   // 表格盡量大：舞台最多縮到 6 成，表格之間不能疊到
@@ -2933,7 +2951,7 @@ async function exportPNG0(pw = null) {
   const title = `${m.name}`, sub = m.kind === 'audio' ? stamp() : `${seats} 個座位 · ${stamp()}`;
   const A = m.kind === 'audio', E = A && its.length ? aabb(HH ? its.filter(o => !o.cable) : its) : null;   // 宏匯：只框舞台和表，觀眾席的 FOH 不放進來，圖才大
   if (HH && E) E.y0 = Math.min(E.y0, -20);   // 宏匯：標題和線種說明放在舞台上面，不要壓到舞台
-  const top = A ? E.y0 - 190 : -NOOK.up;   // 標題放的高度
+  const top = A ? (HH ? titleTop(E, its.filter(o => !o.cable)) : E.y0 - 190) : -NOOK.up;   // 標題放的高度（宏匯：左上角空著就放進去，不另外多佔一條）
   const lx = A ? E.x1 + 80 : 0, nRows = A && !HH ? gearList(m).length : 0;   // 宏匯給廠商不放設備清單
   const venue = '', vH = 0;
   const B = A ? {x:E.x0 - 60, y:top - 40, w:(HH ? E.x1 + 60 : lx + STORE.w + 40) - (E.x0 - 60), h:Math.max(E.y1 + 60 + vH, E.y0 + 150 + nRows * 64 + 40) - (top - 40)}
