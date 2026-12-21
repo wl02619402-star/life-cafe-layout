@@ -83,12 +83,12 @@ const ITEMS = [   // t：種類（決定顏色和 3D 長相）、z：高度
 ];
 // 固定物（不能拖）：通道、門、冷氣、布簾。v:1 是直的牆（左右兩面）
 const FIX = s => [
-  {k:'open', n:'通道', x0:0, x1:95, y:0},
+  {k:'open', n:'通道', v:1, x:0, y0:0, y1:95},   // 通道在左邊那面牆的最上面（使用者更正：在左邊，不是上面）
   {k:'door', n:'大門（鐵門）', x0:215, x1:305, y:0},
   {k:'door', n:'房間門口', v:1, x:s.W, y0:-s.RD + 20, y1:-20},
   {k:'ac', n:'冷氣', x0:560, x1:660, y:-s.RD},
   {k:'curtain', n:'布簾', x:470, y0:300, y1:s.D},
-  {k:'wood', n:'木頭牆', x:0, y0:0, y1:s.D},
+  {k:'wood', n:'木頭牆', x:0, y0:95, y1:s.D},
 ];
 const C = {wood:['#D3AC7C', '#7A5638'], pink:['#F4D9E1', '#B07A8A'], white:['#FFFFFF', '#8F897D'], box:['#D9B98A', '#8A6A3E'], tv:['#2A2A2A', '#000'],
   purple:['#C9B6E8', '#6E5A93'], chair:['#5A4A3E', '#2B221B'], fan:['#EFEFEF', '#888'], red:['#E9A2A2', '#A33'], sofa:['#9BBF45', '#5D7A20']};
@@ -121,7 +121,8 @@ function draw() {
   FIX(S).forEach(f => {
     if (f.k === 'door' && !f.v) h += `<line x1="${f.x0}" y1="${f.y}" x2="${f.x1}" y2="${f.y}" stroke="#FFFEFB" stroke-width="10"/><path d="M${f.x0} ${f.y} A ${f.x1 - f.x0} ${f.x1 - f.x0} 0 0 1 ${f.x1} ${f.y + f.x1 - f.x0}" fill="none" stroke="#8F897D" stroke-width="2" stroke-dasharray="6 5"/><line x1="${f.x0}" y1="${f.y}" x2="${f.x0}" y2="${f.y + f.x1 - f.x0}" stroke="#8F897D" stroke-width="2"/><text x="${(f.x0 + f.x1) / 2}" y="${f.y - 14}" text-anchor="middle" font-size="18" fill="#6B675E">${esc(f.n)}</text>`;
     if (f.k === 'door' && f.v) { const L = f.y1 - f.y0; h += `<line x1="${f.x}" y1="${f.y0}" x2="${f.x}" y2="${f.y1}" stroke="#FFFEFB" stroke-width="10"/><path d="M${f.x} ${f.y1} A ${L} ${L} 0 0 1 ${f.x - L} ${f.y0}" fill="none" stroke="#8F897D" stroke-width="2" stroke-dasharray="6 5"/><line x1="${f.x}" y1="${f.y1}" x2="${f.x - L}" y2="${f.y1}" stroke="#8F897D" stroke-width="2"/><text x="${f.x + 16}" y="${(f.y0 + f.y1) / 2}" font-size="18" fill="#6B675E" dominant-baseline="central">${esc(f.n)} →</text>`; }
-    if (f.k === 'open') h += `<line x1="${f.x0 + 4}" y1="${f.y}" x2="${f.x1}" y2="${f.y}" stroke="#FFFEFB" stroke-width="10"/><text x="${(f.x0 + f.x1) / 2}" y="${f.y - 14}" text-anchor="middle" font-size="18" fill="#6B675E">${esc(f.n)} ↑</text>`;
+    if (f.k === 'open' && !f.v) h += `<line x1="${f.x0 + 4}" y1="${f.y}" x2="${f.x1}" y2="${f.y}" stroke="#FFFEFB" stroke-width="10"/><text x="${(f.x0 + f.x1) / 2}" y="${f.y - 14}" text-anchor="middle" font-size="18" fill="#6B675E">${esc(f.n)} ↑</text>`;
+    if (f.k === 'open' && f.v) h += `<line x1="${f.x}" y1="${f.y0 + 4}" x2="${f.x}" y2="${f.y1}" stroke="#FFFEFB" stroke-width="10"/><text x="${f.x - 14}" y="${(f.y0 + f.y1) / 2 + 6}" text-anchor="end" font-size="18" fill="#6B675E">← ${esc(f.n)}</text>`;
     if (f.k === 'ac') h += `<rect x="${f.x0}" y="${f.y + 6}" width="${f.x1 - f.x0}" height="16" rx="4" fill="#F1F1EE" stroke="#8F897D" stroke-width="2"/><text x="${(f.x0 + f.x1) / 2}" y="${f.y + 44}" text-anchor="middle" font-size="16" fill="#6B675E">${esc(f.n)}</text>`;
     if (f.k === 'curtain') h += `<path d="M${f.x} ${f.y0} ${Array.from({length:Math.floor((f.y1 - f.y0) / 12)}, (_, i) => `Q${f.x + (i % 2 ? 7 : -7)} ${f.y0 + i * 12 + 6} ${f.x} ${f.y0 + i * 12 + 12}`).join(' ')}" fill="none" stroke="#C9A88C" stroke-width="4"/><text x="${f.x - 12}" y="${f.y0 - 10}" text-anchor="middle" font-size="16" fill="#6B675E">${esc(f.n)}</text>`;
     if (f.k === 'wood') h += `<line x1="${f.x + 6}" y1="${f.y0 + 4}" x2="${f.x + 6}" y2="${f.y1 - 4}" stroke="#D3AC7C" stroke-width="6"/>`;
@@ -249,7 +250,7 @@ async function open3D() {
   const wp = wallPts(); wp.forEach((p, i) => { const q = wp[(i + 1) % wp.length]; wallSeg(p[0], p[1], q[0], q[1], i === wp.length - 1 ? woodM : wallM); });
   const doorL = [];   // 門和通道的名字（字牌在下面家具那段才建）
   doors.forEach(d => { const steel = d.n.includes('鐵'), m = std(steel ? '#B9BBB8' : '#8A5A35', {metalness:steel ? .6 : 0, roughness:.4});
-    if (d.v) { const [px, pz] = P(d.x, (d.y0 + d.y1) / 2); bx(0.05, 2.08, (d.y1 - d.y0) * U, m, px + 0.04, 0, pz); doorL.push([d.n, px - 0.2, pz]); }
+    if (d.v) { const [px, pz] = P(d.x, (d.y0 + d.y1) / 2); if (d.k === 'door') bx(0.05, 2.08, (d.y1 - d.y0) * U, m, px + 0.04, 0, pz); doorL.push([d.n, px + (d.x === 0 ? 0.2 : -0.2), pz]); }
     else { const [px, pz] = P((d.x0 + d.x1) / 2, d.y); if (d.k === 'door') bx((d.x1 - d.x0) * U, 2.08, 0.05, m, px, 0, pz - 0.04); doorL.push([d.n, px, pz + 0.2]); } });
   const ac = FIX(S).find(f => f.k === 'ac'); { const [px, pz] = P((ac.x0 + ac.x1) / 2, ac.y);   // 冷氣在凹進去那塊的上面那面牆
     bx((ac.x1 - ac.x0) * U, 0.28, 0.22, std('#F4F4F1', {roughness:.5}), px, 2.15, pz + 0.16); }
